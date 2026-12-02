@@ -444,7 +444,9 @@ trap cleanup_tmp EXIT
 
 [ -d "${BIN_DIR}" ] || die "no existe ${BIN_DIR}. Reinstala el servidor desde el panel."
 cd "${BIN_DIR}" || die "no se puede entrar en ${BIN_DIR}"
-[ -x ./CSNZ_Server ] || die "no existe el binario ./CSNZ_Server. Reinstala el servidor desde el panel."
+if [ ! -x ./CSNZ_Server ] && [ ! -f ./CSNZ_Server.exe ]; then
+    die "no existe ./CSNZ_Server (Linux) ni ./CSNZ_Server.exe (Wine). Reinstala o sube el binario al panel."
+fi
 
 # En Linux el binario se llama tools/jq; el fallback .exe permite probar los
 # scripts desde Git Bash en Windows.
@@ -725,6 +727,15 @@ start_db_backup_loop
 ulimit -n 65535 2>/dev/null || true
 
 log "arrancando CSNZ_Server (puerto ${SERVER_PORT:-?}, IP relay ${CSNZ_IP:-127.0.0.1})"
+if [ -f ./CSNZ_Server.exe ]; then
+    export WINEPREFIX="${BASE_DIR}/.wine"
+    export WINEDEBUG="${WINEDEBUG:--all}"
+    if [ ! -d "${WINEPREFIX}" ]; then
+        wineboot -u >/dev/null 2>&1 || true
+    fi
+    log "arrancando CSNZ_Server.exe (Wine, prefijo ${WINEPREFIX})"
+    exec wine ./CSNZ_Server.exe
+fi
 exec ./CSNZ_Server
 START_SH
 

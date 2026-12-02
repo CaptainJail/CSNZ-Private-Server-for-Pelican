@@ -54,7 +54,7 @@ $egg = [ordered]@{
     uuid           = '3f8c2a6e-9d41-4b7a-a2c3-5e6f70819234'  # fijo para que reimportar actualice el mismo egg
     description    = 'Servidor privado CSNZ (Counter-Strike Nexon: Zombies) basado en CSNZ_Server de JusicP. Compila el servidor C++ (Linux) al instalar, usa configuracion modular en config/ (estilo config.yml de plugins: 00-server, 10-metadata, 20-defaultuser...), valida el JSON antes de arrancar, hace backups automaticos de la BD SQLite y rota los logs. Puerto 30002 TCP/UDP.'
     features       = $null
-    docker_images  = [ordered]@{ 'Debian 13 (yolks)' = 'ghcr.io/pelican-eggs/yolks:debian' }
+    docker_images  = [ordered]@{ 'Debian 13 (yolks)' = 'ghcr.io/pelican-eggs/yolks:wine_latest' }
     file_denylist  = @()
     startup        = 'bash start.sh'
     config         = [ordered]@{
