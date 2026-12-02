@@ -21,7 +21,7 @@ convertir en un *issue* o *PR* contra el repo original sin cambiar el protocolo.
 - **Recomendación:** que cada `Read*` compruebe el tamaño restante y lance/registre un error;
   límite máximo de longitud de `ReadString`; añadir fuzzing del parser.
 
-### P0.2 Contraseñas en texto plano
+### P0.2 Contraseñas en texto plano ✅
 - **Dónde:** `src/manager/userdatabase_sqlite.cpp`.
 - **Problema:** la contraseña se guarda tal cual (además, numérica y corta).
 - **Impacto:** quien acceda a `UserDatabase.db3` o a un backup tiene todas las cuentas.
@@ -154,7 +154,7 @@ flags por target en vez de `CMAKE_CXX_FLAGS` global.
 | # | Título | Severidad |
 | --- | --- | --- |
 | 1 | Validar límites en `CReceivePacket` (`Read*`) | P0 |
-| 2 | Hash de contraseñas con migración | P0 |
+| 2 | Hash de contraseñas con migración | P0 (✅ parche) |
 | 3 | Rate limit de login por IP/usuario | P0 (✅ parche) |
 | 4 | Validar IDs/cantidades/slots en handlers | P0 |
 | 5 | `char name[8]` + `sprintf` en `serverconfig.cpp` | P0 (✅ parche) |

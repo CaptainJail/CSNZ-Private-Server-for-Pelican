@@ -23,6 +23,155 @@ index 44332a4..4701884 100644
  					break;
  				}
  			}
+diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
+index ed5fefb..1a9b4ae 100644
+--- a/src/manager/userdatabase_sqlite.cpp
++++ b/src/manager/userdatabase_sqlite.cpp
+@@ -8,6 +8,10 @@
+ 
+ #include "common/utils.h"
+ 
++#include <random>
++
++#include <wolfssl/wolfcrypt/sha256.h>
++
+ #include "user/userfastbuy.h"
+ #include "user/userinventoryitem.h"
+ #ifdef WIN32
+@@ -23,6 +27,89 @@ using namespace std;
+ //#define OBFUSCATE(data) (string)AY_OBFUSCATE_KEY(data, 'F')
+ #undef OBFUSCATE
+ #define OBFUSCATE(data) (char*)AY_OBFUSCATE_KEY(data, 'F')
++namespace
++{
++const char* kPasswordHashPrefix = "sha256$";
++
++std::string ToHex(const unsigned char* data, size_t len)
++{
++	static const char* digits = "0123456789abcdef";
++	std::string out;
++	out.reserve(len * 2);
++
++	for (size_t i = 0; i < len; i++)
++	{
++		out.push_back(digits[data[i] >> 4]);
++		out.push_back(digits[data[i] & 0x0F]);
++	}
++
++	return out;
++}
++
++std::string GenerateSaltHex()
++{
++	std::random_device rd;
++	std::uniform_int_distribution<int> dist(0, 255);
++
++	unsigned char salt[16];
++	for (size_t i = 0; i < sizeof(salt); i++)
++		salt[i] = (unsigned char)dist(rd);
++
++	return ToHex(salt, sizeof(salt));
++}
++
++std::string Sha256Hex(const std::string& data)
++{
++	unsigned char digest[WC_SHA256_DIGEST_SIZE];
++	wc_Sha256Hash((const byte*)data.data(), (word32)data.size(), digest);
++	return ToHex(digest, sizeof(digest));
++}
++
++bool ConstantTimeEquals(const std::string& a, const std::string& b)
++{
++	unsigned char diff = (unsigned char)(a.size() ^ b.size());
++	const size_t maxLen = a.size() > b.size() ? a.size() : b.size();
++
++	for (size_t i = 0; i < maxLen; i++)
++	{
++		unsigned char ca = i < a.size() ? (unsigned char)a[i] : 0;
++		unsigned char cb = i < b.size() ? (unsigned char)b[i] : 0;
++		diff |= (unsigned char)(ca ^ cb);
++	}
++
++	return diff == 0;
++}
++
++bool IsPasswordHashed(const std::string& stored)
++{
++	return stored.compare(0, strlen(kPasswordHashPrefix), kPasswordHashPrefix) == 0;
++}
++
++std::string HashPassword(const std::string& password)
++{
++	const std::string salt = GenerateSaltHex();
++	const std::string hash = Sha256Hex(salt + password);
++	return std::string(kPasswordHashPrefix) + salt + "$" + hash;
++}
++
++bool VerifyPassword(const std::string& stored, const std::string& password)
++{
++	if (!IsPasswordHashed(stored))
++		return ConstantTimeEquals(stored, password); // cuenta antigua en texto plano
++
++	const size_t first = stored.find('$');
++	const size_t second = stored.find('$', first + 1);
++
++	if (first == std::string::npos || second == std::string::npos)
++		return false;
++
++	const std::string salt = stored.substr(first + 1, second - first - 1);
++	const std::string expected = stored.substr(second + 1);
++
++	return ConstantTimeEquals(expected, Sha256Hex(salt + password));
++}
++}
++
+ 
+ CUserDatabaseSQLite g_UserDatabase;
+ 
+@@ -267,9 +354,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+ 		}
+ 		else
+ 		{
+-			SQLite::Statement queryGetUser(m_Database, OBFUSCATE("SELECT userID FROM User WHERE userName = ? AND password = ? LIMIT 1"));
++			SQLite::Statement queryGetUser(m_Database, OBFUSCATE("SELECT userID, password FROM User WHERE userName = ? LIMIT 1"));
+ 			queryGetUser.bind(1, userName);
+-			queryGetUser.bind(2, password);
+ 
+ 			if (!queryGetUser.executeStep())
+ 			{
+@@ -277,6 +363,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+ 			}
+ 
+ 			userID = queryGetUser.getColumn(0);
++
++			const std::string storedPassword = queryGetUser.getColumn(1).getString();
++			if (!VerifyPassword(storedPassword, password))
++			{
++				return LOGIN_NO_SUCH_USER;
++			}
++
++			// Migra al hash en el primer login correcto de cuentas antiguas.
++			if (!IsPasswordHashed(storedPassword))
++			{
++				SQLite::Statement queryUpdatePassword(m_Database, OBFUSCATE("UPDATE User SET password = ? WHERE userID = ?"));
++				queryUpdatePassword.bind(1, HashPassword(password));
++				queryUpdatePassword.bind(2, userID);
++				queryUpdatePassword.exec();
++
++				Logger().Info("Migrated password hash for user '%s'\n", userName.c_str());
++			}
+ 		}
+ 
+ 		GetUserBan(userID, ban);
+@@ -395,7 +498,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
+ 
+ 		SQLite::Statement query(m_Database, OBFUSCATE("INSERT INTO User VALUES ((SELECT userIDNext FROM UserDist), ?, ?, ?, ?, 0, 0, 0, 0)"));
+ 		query.bind(1, userName);
+-		query.bind(2, password);
++		query.bind(2, HashPassword(password));
+ 		query.bind(3, g_pServerInstance->GetCurrentTime());
+ 		query.bind(4, ip);
+ 		query.exec();
 diff --git a/src/manager/usermanager.cpp b/src/manager/usermanager.cpp
 index 3a8a9f7..a369e1c 100644
 --- a/src/manager/usermanager.cpp
