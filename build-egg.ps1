@@ -43,7 +43,7 @@ $variables = @(
     (Variable 'Trabajos de compilacion' 'BUILD_JOBS' '2' $true $true 'required|integer|min:0|max:32' 'Numero de procesos paralelos de compilacion (0 = automatico). Bajalo a 1 si el servidor se queda sin memoria durante la instalacion.')
     (Variable 'Modo de instalacion' 'INSTALL_MODE' 'auto' $true $true 'required|string|in:auto,prebuilt,source' 'auto: intenta descargar el binario precompilado del release y, si falla, compila desde el codigo fuente. prebuilt: solo descarga (falla si no hay release). source: compila siempre.')
     (Variable 'URL del binario precompilado' 'PREBUILT_URL' 'https://github.com/CaptainJail/CSNZ-Private-Server-for-Pelican/releases/latest/download/csnz-server-linux.tar.gz' $false $false 'nullable|string' 'Release con bin/ precompilado (generado por el workflow). Vacio desactiva la descarga. Solo se usa al instalar/reinstalar.')
-)
+    (Variable 'Pack de datos EoS (URL)' 'EOS_DATA_URL' 'https://raw.githubusercontent.com/CaptainJail/CSNZ-Private-Server-for-Pelican/main/data/eos-06.11.26.tar.gz' $false $false 'nullable|string' 'Tar.gz con bin/Data y tablas del release EoS 06.11.26. Se aplica al instalar para que el cliente 22.07.2026 reciba los metadatos correctos. Vacio desactiva el pack.'))
 
 $egg = [ordered]@{
     '_comment'     = 'Egg no oficial de CSNZ_Server (Counter-Strike Nexon: Zombies) para Pelican Panel / Pterodactyl. La build se compila desde el codigo fuente de https://github.com/JusicP/CSNZ_Server'

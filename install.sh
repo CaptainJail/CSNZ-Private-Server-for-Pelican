@@ -12,6 +12,7 @@ BUILD_TYPE="${BUILD_TYPE:-Release}"
 JOBS="${BUILD_JOBS:-2}"
 INSTALL_MODE="${INSTALL_MODE:-auto}"
 PREBUILT_URL="${PREBUILT_URL:-https://github.com/CaptainJail/CSNZ-Private-Server-for-Pelican/releases/latest/download/csnz-server-linux.tar.gz}"
+EOS_DATA_URL="${EOS_DATA_URL:-https://raw.githubusercontent.com/CaptainJail/CSNZ-Private-Server-for-Pelican/main/data/eos-06.11.26.tar.gz}"
 
 JQ_VERSION="jq-1.7.1"
 
@@ -294,6 +295,24 @@ if [ -d "${PRESERVE_DIR}/Certs" ]; then
     mkdir -p /mnt/server/bin/Data
     cp -a "${PRESERVE_DIR}/Certs" /mnt/server/bin/Data/Certs
     echo ">> Certificados SSL restaurados"
+fi
+
+# Pack de datos del release EoS (metadatos/tablas que espera el cliente
+# 22.07.2026). Solo datos: no toca el binario ni los fragmentos existentes.
+if [ -n "${EOS_DATA_URL}" ]; then
+    echo ">> Aplicando pack de datos EoS ..."
+    EOS_TMP="$(mktemp -d)"
+    if curl -fsSL --retry 2 --connect-timeout 20 -o "${EOS_TMP}/eos.tar.gz" "${EOS_DATA_URL}"; then
+        if tar -tzf "${EOS_TMP}/eos.tar.gz" >/dev/null 2>&1; then
+            tar -xzf "${EOS_TMP}/eos.tar.gz" -C /mnt/server
+            echo ">> Datos EoS aplicados (bin/Data y tablas)."
+        else
+            echo ">> AVISO: el pack EoS no es un tar.gz valido."
+        fi
+    else
+        echo ">> AVISO: no se pudo descargar el pack EoS; se usan los datos del repo."
+    fi
+    rm -rf "${EOS_TMP}"
 fi
 
 # jq estatico para fusionar los fragmentos de configuracion en el arranque.

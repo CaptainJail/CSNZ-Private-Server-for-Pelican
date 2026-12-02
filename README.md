@@ -27,6 +27,7 @@ compila y el servidor arranca con **build 2784**.
 | `build-egg.ps1` | Regenera `install.sh` y `egg-csnz-server.json`. |
 | `patches/csnz-linux.patch` | Parche unificado de portabilidad Linux (lo usa la CI). |
 | `patches/apply.sh` | Aplica el parche a mano sobre una copia del upstream (referencia). |
+| `data/eos-06.11.26.tar.gz` | Pack de datos del release EoS (metadatos, item/map/shop) que el instalador aplica. |
 | `.github/workflows/build-linux.yml` | CI: compila, prueba el arranque y publica releases. |
 | `tests/` | Pruebas de sintaxis, merge de fragmentos, validación y modo sin jq. |
 
@@ -243,6 +244,7 @@ Notas:
 | `BUILD_JOBS` | `2` | Compilación paralela (`0` = automático). |
 | `INSTALL_MODE` | `auto` | `auto` (release y si falla compila), `prebuilt` (solo release), `source` (solo compilar). |
 | `PREBUILT_URL` | release del repo | URL del `.tar.gz` con `bin/` precompilado. Vacío desactiva la descarga. |
+| `EOS_DATA_URL` | pack del repo | `.tar.gz` con `bin/Data` y tablas del release EoS. Se aplica al instalar. Vacío desactiva el pack. |
 
 > `SERVER_IP` y `SERVER_PORT` son reservadas por el panel; por eso la IP de relay es `CSNZ_IP`.
 > El puerto sale de la allocation y se escribe en la config al arrancar.
@@ -267,6 +269,9 @@ Si no estás seguro, déjalo en `false` (así funciona con cualquier build).
 
 ## Datos del release EoS (modos/objetos que faltan)
 
+El egg **aplica automaticamente** el pack `data/eos-06.11.26.tar.gz` al instalar (variable
+`EOS_DATA_URL`): descarga y sobrescribe `bin/Data` y las tablas con las del release EoS, sin tocar
+los fragmentos de `config/` que ya edites. Asi el cliente 22.07.2026 recibe los metadatos correctos.
 El binario Linux del repo es correcto, pero sus tablas (`bin/Data`, `Shop.json`, etc.) pueden no
 coincidir con la build de tu cliente. Si faltan modos en el lobby, items o ves
 `Unimplemented packet: 194/167/177/123/192` en consola:
