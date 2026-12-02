@@ -33,7 +33,7 @@ convertir en un *issue* o *PR* contra el repo original sin cambiar el protocolo.
 - **Problema:** no hay backoff ni bloqueo por IP/usuario.
 - **Recomendación:** contador por IP/usuario con retardo progresivo y log de intentos.
 
-### P0.4 Validación débil de IDs/cantidades/slots
+### P0.4 Validación débil de IDs/cantidades/slots ✅
 - **Dónde:** `itemmanager.cpp`, `userdatabase_sqlite.cpp`, `shopmanager.cpp`.
 - **Problema:** se aceptan IDs, cantidades y slots del cliente con comprobaciones parciales.
 - **Impacto:** duplicación de items, corrupción de la BD, crashes.
@@ -156,7 +156,7 @@ flags por target en vez de `CMAKE_CXX_FLAGS` global.
 | 1 | Validar límites en `CReceivePacket` (`Read*`) | P0 |
 | 2 | Hash de contraseñas con migración | P0 (✅ parche) |
 | 3 | Rate limit de login por IP/usuario | P0 (✅ parche) |
-| 4 | Validar IDs/cantidades/slots en handlers | P0 |
+| 4 | Validar IDs/cantidades/slots en handlers | P0 (✅ defensa en BD) |
 | 5 | `char name[8]` + `sprintf` en `serverconfig.cpp` | P0 (✅ parche) |
 | 6 | Logger thread-safe + `fputs` + formatos | P1 (✅ parche) |
 | 7 | Incluir `receivepacket.h` donde se hace `delete` | P1 (✅ parche) |

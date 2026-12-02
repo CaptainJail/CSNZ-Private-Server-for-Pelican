@@ -24,7 +24,7 @@ index 44332a4..4701884 100644
  				}
  			}
 diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
-index ed5fefb..dcfbaa8 100644
+index ed5fefb..6f1e7f2 100644
 --- a/src/manager/userdatabase_sqlite.cpp
 +++ b/src/manager/userdatabase_sqlite.cpp
 @@ -8,6 +8,11 @@
@@ -39,7 +39,7 @@ index ed5fefb..dcfbaa8 100644
  #include "user/userfastbuy.h"
  #include "user/userinventoryitem.h"
  #ifdef WIN32
-@@ -23,6 +28,89 @@ using namespace std;
+@@ -23,6 +28,106 @@ using namespace std;
  //#define OBFUSCATE(data) (string)AY_OBFUSCATE_KEY(data, 'F')
  #undef OBFUSCATE
  #define OBFUSCATE(data) (char*)AY_OBFUSCATE_KEY(data, 'F')
@@ -108,6 +108,23 @@ index ed5fefb..dcfbaa8 100644
 +	return std::string(kPasswordHashPrefix) + salt + "$" + hash;
 +}
 +
++
++const int kMaxItemID = 1000000;
++const int kMaxItemCount = 65535;
++
++bool IsSaneInventoryItem(const CUserInventoryItem& item, bool checkSlot)
++{
++	if (item.m_nItemID < 0 || item.m_nItemID > kMaxItemID)
++		return false;
++
++	if (item.m_nCount < 0 || item.m_nCount > kMaxItemCount)
++		return false;
++
++	if (checkSlot && (item.m_nSlot < 0 || item.m_nSlot >= g_pServerConfig->inventorySlotMax))
++		return false;
++
++	return true;
++}
 +bool VerifyPassword(const std::string& stored, const std::string& password)
 +{
 +	if (!IsPasswordHashed(stored))
@@ -129,7 +146,7 @@ index ed5fefb..dcfbaa8 100644
  
  CUserDatabaseSQLite g_UserDatabase;
  
-@@ -267,9 +355,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -267,9 +372,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  		}
  		else
  		{
@@ -140,7 +157,7 @@ index ed5fefb..dcfbaa8 100644
  
  			if (!queryGetUser.executeStep())
  			{
-@@ -277,6 +364,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -277,6 +381,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  			}
  
  			userID = queryGetUser.getColumn(0);
@@ -164,7 +181,7 @@ index ed5fefb..dcfbaa8 100644
  		}
  
  		GetUserBan(userID, ban);
-@@ -395,7 +499,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
+@@ -395,7 +516,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
  
  		SQLite::Statement query(m_Database, OBFUSCATE("INSERT INTO User VALUES ((SELECT userIDNext FROM UserDist), ?, ?, ?, ?, 0, 0, 0, 0)"));
  		query.bind(1, userName);
@@ -173,6 +190,58 @@ index ed5fefb..dcfbaa8 100644
  		query.bind(3, g_pServerInstance->GetCurrentTime());
  		query.bind(4, ip);
  		query.exec();
+@@ -709,6 +830,25 @@ int CUserDatabaseSQLite::AddInventoryItems(int userID, std::vector<CUserInventor
+ {
+ 	try
+ 	{
++			// Defensa en profundidad: descarta entradas con IDs/cantidades absurdas.
++			std::vector<CUserInventoryItem> saneItems;
++			saneItems.reserve(items.size());
++
++			for (auto& item : items)
++			{
++				if (item.m_nCount <= 0 || !IsSaneInventoryItem(item, false))
++				{
++					Logger().Warn("AddInventoryItems: invalid item (user %d, itemID %d, count %d)\n", userID, item.m_nItemID, item.m_nCount);
++					continue;
++				}
++
++				saneItems.push_back(item);
++			}
++
++			if (saneItems.empty())
++				return 0;
++
++			items = saneItems;
+ 		std::vector<std::vector<CUserInventoryItem>> itemsInsert;
+ 		itemsInsert.resize(ceil((double)items.size() / 1927));
+ 
+@@ -1126,6 +1266,25 @@ int CUserDatabaseSQLite::UpdateInventoryItems(int userID, std::vector<CUserInven
+ {
+ 	try
+ 	{
++			// Defensa en profundidad: descarta entradas con slot, ID o cantidad fuera de rango.
++			std::vector<CUserInventoryItem> saneItems;
++			saneItems.reserve(items.size());
++
++			for (auto& item : items)
++			{
++				if (!IsSaneInventoryItem(item, true))
++				{
++					Logger().Warn("UpdateInventoryItems: invalid item (user %d, slot %d, itemID %d, count %d)\n", userID, item.m_nSlot, item.m_nItemID, item.m_nCount);
++					continue;
++				}
++
++				saneItems.push_back(item);
++			}
++
++			if (saneItems.empty())
++				return 0;
++
++			items = saneItems;
+ 		int flagBinds = 0;
+ 		for (int i = 0; i < 15; i++)
+ 		{
 diff --git a/src/manager/usermanager.cpp b/src/manager/usermanager.cpp
 index 3a8a9f7..a369e1c 100644
 --- a/src/manager/usermanager.cpp
