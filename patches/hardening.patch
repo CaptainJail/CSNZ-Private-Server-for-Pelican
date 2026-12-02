@@ -23,6 +23,32 @@ index 44332a4..4701884 100644
  					break;
  				}
  			}
+diff --git a/src/manager/hostmanager.cpp b/src/manager/hostmanager.cpp
+index 24d1ccc..219bea0 100644
+--- a/src/manager/hostmanager.cpp
++++ b/src/manager/hostmanager.cpp
+@@ -562,6 +562,8 @@ bool CHostManager::OnUserWeapon(CReceivePacket* msg, IExtendedSocket* socket)
+ 	int kni = msg->ReadUInt16();
+ 	int gre = msg->ReadUInt16();
+ 
++	Logger().Info("[WEAPONDEBUG] OnUserWeapon userID=%d pri=%d sec=%d kni=%d gre=%d\n", id, pri, sec, kni, gre);
++
+ 	return true;
+ }
+ 
+diff --git a/src/manager/itemmanager.cpp b/src/manager/itemmanager.cpp
+index 702c67f..2e82cb6 100644
+--- a/src/manager/itemmanager.cpp
++++ b/src/manager/itemmanager.cpp
+@@ -2794,6 +2794,8 @@ bool CItemManager::OnSwitchInUseRequest(IUser* user, CReceivePacket* msg)
+ 	CUserInventoryItem item;
+ 	g_UserDatabase.GetInventoryItemBySlot(user->GetID(), item.GameSlotToSlot(slot), item);
+ 
++	Logger().Info("[WEAPONDEBUG] OnSwitchInUse userID=%d gameSlot=%d newInUse=%d dbSlot=%d itemID=%d\n", user->GetID(), slot, newInUse, item.GameSlotToSlot(slot), item.m_nItemID);
++
+ 	if (!item.m_nItemID)
+ 		return false;
+ 
 diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
 index ed5fefb..6f1e7f2 100644
 --- a/src/manager/userdatabase_sqlite.cpp
