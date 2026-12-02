@@ -1,3 +1,123 @@
+diff --git a/src/definitions.h b/src/definitions.h
+index 6796f28..ecc2497 100644
+--- a/src/definitions.h
++++ b/src/definitions.h
+@@ -1680,6 +1680,7 @@ enum ItemBoxGrades
+ #define LOGIN_USER_BANNED -4
+ #define LOGIN_USER_INVALID_CLIENT_VERSION -5
+ #define LOGIN_SERVER_IS_FULL -6
++#define LOGIN_TOO_MANY_ATTEMPTS -7
+ 
+ #define REGISTER_DB_ERROR 0 
+ #define REGISTER_OK 1
+diff --git a/src/manager/channelmanager.cpp b/src/manager/channelmanager.cpp
+index 44332a4..4701884 100644
+--- a/src/manager/channelmanager.cpp
++++ b/src/manager/channelmanager.cpp
+@@ -397,6 +397,8 @@ bool CChannelManager::OnCommandHandler(IExtendedSocket* socket, IUser* user, con
+ 					break;
+ 				case LOGIN_USER_BANNED:
+ 					g_pServerInstance->DisconnectClient(socket);
++					break;				case LOGIN_TOO_MANY_ATTEMPTS:
++					g_PacketManager.SendUMsgNoticeMsgBoxToUuid(socket, OBFUSCATE("Too many login attempts. Try again later."));
+ 					break;
+ 				}
+ 			}
+diff --git a/src/manager/usermanager.cpp b/src/manager/usermanager.cpp
+index 3a8a9f7..a369e1c 100644
+--- a/src/manager/usermanager.cpp
++++ b/src/manager/usermanager.cpp
+@@ -1,4 +1,8 @@
+ #include "usermanager.h"
++
++#include <map>
++#include <mutex>
++#include <ctime>
+ #include "channelmanager.h"
+ #include "userdatabase.h"
+ #include "itemmanager.h"
+@@ -1038,8 +1042,42 @@ void CUserManager::SendNoticeMsgBoxToAll(const string& msg)
+ 		g_PacketManager.SendUMsgNoticeMsgBoxToUuid(u->GetExtendedSocket(), msg);
+ }
+ 
++
++namespace
++{
++const int kLoginMaxFailures = 5;
++const time_t kLoginWindowSeconds = 300; // ventana de 5 minutos
++const time_t kLoginBlockSeconds = 600;  // bloqueo de 10 minutos
++
++struct LoginAttemptState
++{
++	int failures = 0;
++	time_t windowStart = 0;
++	time_t blockedUntil = 0;
++};
++
++std::mutex g_loginAttemptsMutex;
++std::map<std::string, LoginAttemptState> g_loginAttempts;
++
++std::string GetLoginAttemptKey(const std::string& ip, const std::string& user)
++{
++	return ip + "|" + user;
++}
++}
+ int CUserManager::LoginUser(IExtendedSocket* socket, const string& userName, const string& password)
+ {
++	const time_t loginNow = time(NULL);
++	const std::string loginAttemptKey = GetLoginAttemptKey(socket->GetIP(), userName);
++
++	{
++		std::lock_guard<std::mutex> lock(g_loginAttemptsMutex);
++		std::map<std::string, LoginAttemptState>::iterator it = g_loginAttempts.find(loginAttemptKey);
++		if (it != g_loginAttempts.end() && it->second.blockedUntil > loginNow)
++		{
++			Logger().Warn("Login blocked for '%s' from %s (retry after %lds)\n", userName.c_str(), socket->GetIP().c_str(), (long)(it->second.blockedUntil - loginNow));
++			return LOGIN_TOO_MANY_ATTEMPTS;
++		}
++	}
+ 	UserBan ban = {};
+ 	int userID = g_UserDatabase.Login(userName, password, socket, ban, NULL);
+ 	if (userID <= 0)
+@@ -1051,6 +1089,26 @@ int CUserManager::LoginUser(IExtendedSocket* socket, const string& userName, con
+ 				g_PacketManager.SendUMsgSystemReply(socket, UMsgPacketType::SystemReply_MsgBox, "GM_CUT", vector<string>{ban.reason});
+ 			break;
+ 		}
++		if (userID == LOGIN_NO_SUCH_USER)
++		{
++			std::lock_guard<std::mutex> lock(g_loginAttemptsMutex);
++			LoginAttemptState& state = g_loginAttempts[loginAttemptKey];
++			if (state.windowStart == 0 || loginNow - state.windowStart > kLoginWindowSeconds)
++			{
++				state.windowStart = loginNow;
++				state.failures = 0;
++			}
++
++			state.failures++;
++			if (state.failures >= kLoginMaxFailures)
++			{
++				state.blockedUntil = loginNow + kLoginBlockSeconds;
++				state.failures = 0;
++				state.windowStart = 0;
++				Logger().Warn("Too many login failures for '%s' from %s; blocked for %lds\n", userName.c_str(), socket->GetIP().c_str(), (long)kLoginBlockSeconds);
++			}
++		}
++
+ 		Logger().Info(OBFUSCATE("Login failed (code: %d)\n"), userID);
+ 		return userID;
+ 	}
+@@ -1085,6 +1143,11 @@ int CUserManager::LoginUser(IExtendedSocket* socket, const string& userName, con
+ 
+ 	Logger().Info(OBFUSCATE("User logged in (IP: %s, UID: %d, Username: %s)\n"), socket->GetIP().c_str(), userID, userName.c_str());
+ 
++	{
++		std::lock_guard<std::mutex> lock(g_loginAttemptsMutex);
++		g_loginAttempts.erase(loginAttemptKey);
++	}
++
+ 	// Update last login time, last IP and last HWID
+ 	CUserData data = newUser->GetUser(UDATA_FLAG_FIRSTLOGONTIME);
+ 	data.flag = 0;
 diff --git a/src/net/receivepacket.cpp b/src/net/receivepacket.cpp
 index 0ed2f7b..c3b4e27 100644
 --- a/src/net/receivepacket.cpp

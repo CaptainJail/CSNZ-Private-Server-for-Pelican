@@ -27,7 +27,7 @@ compila y el servidor arranca con **build 2784**.
 | `build-egg.ps1` | Regenera `install.sh` y `egg-csnz-server.json`. |
 | `patches/csnz-linux.patch` | Parche unificado de portabilidad Linux (lo usa la CI). |
 | `patches/apply.sh` | Aplica el parche a mano sobre una copia del upstream (referencia). |
-| `patches/hardening.patch` | Endurecimiento: límites en `CReceivePacket` y try/catch del dispatch de paquetes. |
+| `patches/hardening.patch` | Endurecimiento: límites en `CReceivePacket`, `ReadString` acotado, try/catch del dispatch y rate limit de login. |
 | `data/eos-06.11.26.tar.gz` | Pack de datos del release EoS (metadatos, item/map/shop) que el instalador aplica. |
 | `AUDIT.md` | Auditoría técnica del servidor upstream (severidad, evidencia, issues propuestos). |
 | `.github/workflows/build-linux.yml` | CI: compila, prueba el arranque y publica releases. |
