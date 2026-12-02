@@ -108,6 +108,12 @@ y al arrancar:
 Server starts listening. Server developers: Jusic, Hardee, NekoMeow, ...
 ```
 
+## Jugar desde Android (Winlator)
+
+El cliente es Windows, pero **Winlator** (Wine + Box64 + DXVK + Turnip) puede ejecutarlo; el
+servidor va aparte. Con los oficiales cerrados, este es el camino para una comunidad privada.
+Guía con ajustes, argumentos de lanzamiento y problemas típicos: [`docs/winlator.md`](docs/winlator.md).
+
 ## CI y releases
 
 El workflow `.github/workflows/build-linux.yml` se ejecuta:
