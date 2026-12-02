@@ -321,6 +321,7 @@ preservan y restauran.
 | --- | --- |
 | Instalación OOM | `BUILD_JOBS=1` y/o subir RAM a 4 GB. |
 | **La compilación falla** (`>> ERROR: fallo la compilacion`) | Mira las líneas `error:` del log. Los fallos de `-Werror` ya se evitan; si aparece un error nuevo del código, abre un issue con el log. |
+| `exec: wine: not found` | Subiste un `CSNZ_Server.exe` a `bin/` pero la imagen es `debian` (sin Wine). Borra el `.exe` (y DLLs) o usa la imagen `wine_latest`. El egg nuevo prefiere el binario Linux si existe. |
 | `AVISO: no se pudo descargar el binario precompilado` | Normal si aún no hay release; en `auto` sigue compilando. Si hay release, revisa que el repo sea accesible y que `PREBUILT_URL` apunte al asset correcto. |
 | `No space left on device` | Subir disco (mínimo 8 GB). |
 | **No arranca y dice `config invalida`** | Un fragmento de `config/` tiene JSON roto o falta un campo; el mensaje indica cuál. Puedes revisar con `jq . config/*.json`. |
