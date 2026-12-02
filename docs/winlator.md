@@ -72,7 +72,32 @@ prueba otro driver Turnip en la configuración del contenedor.
 - Vigila la temperatura: el throttling es el principal enemigo en sesiones largas.
 - Si el juego va a 20–30 FPS estables, es jugable; si oscila, baja a 960x540.
 
-## 7. Problemas típicos
+## 7. Gama media/baja: expectativas reales
+
+El servidor no es el problema (un VPS sobra); el problema es el **cliente** en el móvil.
+
+| Hardware | Viabilidad con Winlator |
+| --- | --- |
+| Snapdragon 8 Gen 1/2/3, 8–12 GB | Buena; 720p–1080p a 30–60 FPS con ajustes. |
+| Snapdragon 7 Gen 1/2/3, 8 GB | Aceptable a 720p bajo, 25–40 FPS según mapa. |
+| Snapdragon 6xx / 695, 6 GB | Justo: 480p–640x480, todo en bajo; 15–30 FPS, tirones. |
+| Snapdragon 4xx, 4 GB | Muy improbable; el juego puede ni cargar por RAM. |
+| MediaTek/Exynos (Mali) | No recomendable: sin Turnip, DXVK rinde mal; pantalla negra/crashes frecuentes. |
+
+Ajustes para el límite (si se quiere intentar):
+
+```
+-window -w 640 -h 480 -dxlevel 90 -novid -console
+```
+
+- DXVK en modo bajo, sombras/AA off, texturas al mínimo.
+- Box64 preset `Compatibility` (más lento pero menos crashes).
+- Cerrar todo en segundo plano; 4 GB de RAM suele ser insuficiente.
+
+Conclusión: para jugar de verdad con ese parque de móviles, Winlator no es la vía. Mejor PC nativo,
+streaming desde un PC, o un PC en la nube. Winlator queda para quien tenga Snapdragon 7/8.
+
+## 8. Problemas típicos
 
 | Síntoma | Causa / solución |
 | --- | --- |
@@ -84,13 +109,13 @@ prueba otro driver Turnip en la configuración del contenedor.
 | Ratón atrapado o invertido | Ajusta "mouse capture" del contenedor y la sensibilidad en el juego. |
 | Sin sonido | Configura el driver de audio del contenedor (ALSA/PulseAudio). |
 
-## 8. Alternativa recomendada si algo falla
+## 9. Alternativa recomendada si algo falla
 
 **Streaming desde PC**: Sunshine en el PC + Moonlight en el móvil. Corre el juego en Windows real
 (sin Wine) y el teléfono solo recibe vídeo/input. Es la opción con mejor compatibilidad y latencia
 aceptable en 5 GHz/Wi-Fi 6.
 
-## Nota legal
+## 10. Nota legal
 
 El cliente es propiedad de Nexon/Valve y su uso en emuladores o servidores privados puede ir contra
 sus términos de servicio. Esta guía es para un servidor privado propio, sin ánimo comercial.
