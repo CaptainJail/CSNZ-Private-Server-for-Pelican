@@ -83,6 +83,98 @@ index 6fef551..e4ce3d9 100644
  	inline size_t operator()() { return dis(gen); }
  	// if you want predictable numbers
  	inline void SetSeed(unsigned int seed) { gen.seed(seed); }
+diff --git a/src/csnz_linux_compat.h b/src/csnz_linux_compat.h
+new file mode 100644
+index 0000000..707fe34
+--- /dev/null
++++ b/src/csnz_linux_compat.h
+@@ -0,0 +1,86 @@
++#pragma once
++/* Cabeceras POSIX que el codigo usa sin incluir explicitamente (MSVC las
++   arrastra via sus cabeceras de CRT; GCC no). Se inyecta con -include. */
++#include <stdarg.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <strings.h>
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <signal.h>
++#include <time.h>
++#include <unistd.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <sys/time.h>
++#include <sys/select.h>
++#include <sys/ioctl.h>
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
++#include <arpa/inet.h>
++#include <netdb.h>
++#include <poll.h>
++#include <algorithm>
++#include <iterator>
++
++/* Diagnostico de crashes: backtrace a stderr y salida sin buffer. */
++#include <execinfo.h>
++
++static void csnz_crash_handler(int sig)
++{
++    void* frames[64];
++    int n = backtrace(frames, 64);
++    static const char msg[] = "\n[csnz] CRASH: signal recibida\n";
++    (void)!write(2, msg, sizeof(msg) - 1);
++    backtrace_symbols_fd(frames, n, 2);
++    _exit(128 + sig);
++}
++
++__attribute__((constructor)) static void csnz_install_crash_handler(void)
++{
++    setvbuf(stdout, NULL, _IONBF, 0);
++    setvbuf(stderr, NULL, _IONBF, 0);
++    signal(SIGSEGV, csnz_crash_handler);
++    signal(SIGABRT, csnz_crash_handler);
++    signal(SIGBUS, csnz_crash_handler);
++    signal(SIGFPE, csnz_crash_handler);
++}
++
++#ifndef MAX_PATH
++#define MAX_PATH 260
++#endif
++
++/* Los fuentes de net usan nombres de Winsock sin incluir net/net.h. */
++#ifndef _WIN32
++typedef int SOCKET;
++typedef struct pollfd WSAPOLLFD;
++#ifndef closesocket
++#define closesocket close
++#endif
++#ifndef ioctlsocket
++#define ioctlsocket ioctl
++#endif
++#ifndef WSAEWOULDBLOCK
++#define WSAEWOULDBLOCK EWOULDBLOCK
++#endif
++#ifndef WSAECONNREFUSED
++#define WSAECONNREFUSED ECONNREFUSED
++#endif
++#ifndef WSAECONNABORTED
++#define WSAECONNABORTED ECONNABORTED
++#endif
++#ifndef WSAECONNRESET
++#define WSAECONNRESET ECONNRESET
++#endif
++#ifndef SOCKET_ERROR
++#define SOCKET_ERROR -1
++#endif
++#ifndef INVALID_SOCKET
++#define INVALID_SOCKET -1
++#endif
++#endif
 diff --git a/src/definitions.h b/src/definitions.h
 index 6796f28..959d7ff 100644
 --- a/src/definitions.h
