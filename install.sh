@@ -159,7 +159,7 @@ sed -i 's/sprintf(name, OBFUSCATE("Set #%d"), loadoutIdx++);/snprintf(name, size
 sed -i '1a #include "net/receivepacket.h"' src/net/tcpclient.cpp src/net/tcpserver.cpp
 # Destructores no virtuales en clases polimorficas.
 sed -i 's/^\([[:space:]]*\)~CServerInstance();/\1virtual ~CServerInstance();/' src/serverinstance.h
-sed -i '/^class ILogger$/{n;a\	virtual ~ILogger() = default;
+sed -i '/^class ILogger$/{n;n;a\	virtual ~ILogger() = default;
 }' src/common/logger.h
 # printf("%p") con puntero a clase.
 sed -i 's/printf("~CBaseManager called, %p\\n\\n", this);/printf("~CBaseManager called, %p\\n\\n", (void*)this);/' src/manager/manager.h

@@ -57,17 +57,17 @@ index e38a7df..5a53e93 100644
  		fclose(file);
  	}
 diff --git a/src/common/logger.h b/src/common/logger.h
-index 40b4571..56a5ba1 100644
+index 40b4571..751ad0b 100644
 --- a/src/common/logger.h
 +++ b/src/common/logger.h
-@@ -22,6 +22,7 @@ enum LogLevel
-  */
+@@ -23,6 +23,7 @@ enum LogLevel
  class ILogger
  {
-+	virtual ~ILogger() = default;
  public:
++	virtual ~ILogger() = default;
  	virtual void Log(int level, const char* msg, ...) = 0;
  	virtual void LogVarg(int level, const char* msg, va_list arg) = 0;
+ };
 diff --git a/src/common/utils.h b/src/common/utils.h
 index 6fef551..e4ce3d9 100644
 --- a/src/common/utils.h
