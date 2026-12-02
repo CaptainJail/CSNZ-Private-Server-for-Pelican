@@ -10,6 +10,8 @@ REPO="${GIT_REPO:-https://github.com/JusicP/CSNZ_Server.git}"
 REF="${GIT_REF:-main}"
 BUILD_TYPE="${BUILD_TYPE:-Release}"
 JOBS="${BUILD_JOBS:-2}"
+INSTALL_MODE="${INSTALL_MODE:-auto}"
+PREBUILT_URL="${PREBUILT_URL:-https://github.com/CaptainJail/CSNZ-Private-Server-for-Pelican/releases/latest/download/csnz-server-linux.tar.gz}"
 
 JQ_VERSION="jq-1.7.1"
 
@@ -18,8 +20,49 @@ echo " Instalador de CSNZ_Server"
 echo " Repositorio : ${REPO}"
 echo " Version/ref : ${REF}"
 echo " Build type  : ${BUILD_TYPE}"
+echo " Modo        : ${INSTALL_MODE}"
 echo "======================================================"
 
+echo ">> Preparando directorios ..."
+mkdir -p /mnt/server/bin /mnt/server/config /mnt/server/backups/db /mnt/server/tools
+
+# Preserva datos que viven dentro de bin/ antes de regenerarlo.
+PRESERVE_DIR="/mnt/server/backups/preinstall"
+mkdir -p "${PRESERVE_DIR}"
+if [ -f /mnt/server/bin/UserDatabase.db3 ]; then
+    cp -a /mnt/server/bin/UserDatabase.db3 "${PRESERVE_DIR}/UserDatabase.db3"
+    echo ">> BD SQLite existente preservada"
+fi
+if [ -d /mnt/server/bin/Data/Certs ]; then
+    cp -a /mnt/server/bin/Data/Certs "${PRESERVE_DIR}/Certs"
+    echo ">> Certificados SSL preservados"
+fi
+PREBUILT_OK=0
+if [ "${INSTALL_MODE}" != "source" ] && [ -n "${PREBUILT_URL}" ]; then
+    echo ">> Intentando binario precompilado: ${PREBUILT_URL}"
+    TMP_DIR="$(mktemp -d)"
+    if curl -fsSL --retry 2 --connect-timeout 20 -o "${TMP_DIR}/csnz.tar.gz" "${PREBUILT_URL}"; then
+        if tar -tzf "${TMP_DIR}/csnz.tar.gz" 2>/dev/null | grep -qx "bin/CSNZ_Server"; then
+            rm -rf /mnt/server/bin
+            mkdir -p /mnt/server/bin
+            tar -xzf "${TMP_DIR}/csnz.tar.gz" -C /mnt/server
+            chmod +x /mnt/server/bin/CSNZ_Server
+            PREBUILT_OK=1
+            echo ">> Binario precompilado instalado."
+        else
+            echo ">> AVISO: el archivo descargado no contiene bin/CSNZ_Server."
+        fi
+    else
+        echo ">> AVISO: no se pudo descargar el binario precompilado."
+    fi
+    rm -rf "${TMP_DIR}"
+    if [ "${PREBUILT_OK}" != "1" ] && [ "${INSTALL_MODE}" = "prebuilt" ]; then
+        echo ">> ERROR: INSTALL_MODE=prebuilt y no hay binario disponible."
+        exit 1
+    fi
+fi
+
+if [ "${PREBUILT_OK}" != "1" ]; then
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
 apt-get install -y --no-install-recommends \
@@ -235,25 +278,12 @@ if [ ! -f bin/CSNZ_Server ]; then
     exit 1
 fi
 
-echo ">> Preparando directorios ..."
-mkdir -p /mnt/server/bin /mnt/server/config /mnt/server/backups/db /mnt/server/tools
-
-# Preserva datos que viven dentro de bin/ antes de regenerarlo.
-PRESERVE_DIR="/mnt/server/backups/preinstall"
-mkdir -p "${PRESERVE_DIR}"
-if [ -f /mnt/server/bin/UserDatabase.db3 ]; then
-    cp -a /mnt/server/bin/UserDatabase.db3 "${PRESERVE_DIR}/UserDatabase.db3"
-    echo ">> BD SQLite existente preservada"
-fi
-if [ -d /mnt/server/bin/Data/Certs ]; then
-    cp -a /mnt/server/bin/Data/Certs "${PRESERVE_DIR}/Certs"
-    echo ">> Certificados SSL preservados"
-fi
 
 rm -rf /mnt/server/bin
 mkdir -p /mnt/server/bin
 cp -a bin/. /mnt/server/bin/
 chmod +x /mnt/server/bin/CSNZ_Server
+fi # fin de la rama de compilacion
 
 # Restaura lo preservado
 if [ -f "${PRESERVE_DIR}/UserDatabase.db3" ]; then
@@ -356,20 +386,28 @@ Notas:
 CONFIG_README
 fi
 
-cat > /mnt/server/BUILD_INFO.txt <<EOF
+if [ "${PREBUILT_OK}" = "1" ]; then
+    cat > /mnt/server/BUILD_INFO.txt <<EOF
+Modo        : prebuilt
+Origen      : ${PREBUILT_URL}
+Instalado   : $(date -u '+%Y-%m-%d %H:%M:%S UTC')
+EOF
+else
+    cat > /mnt/server/BUILD_INFO.txt <<EOF
 Repositorio : ${REPO}
 Referencia  : ${REF}
 Commit      : $(git rev-parse HEAD)
 Build type  : ${BUILD_TYPE}
 Compilado   : $(date -u '+%Y-%m-%d %H:%M:%S UTC')
 EOF
+fi
 
 echo ">> Creando start.sh ..."
 #__START_SH_BLOCK__
 chmod +x /mnt/server/start.sh
 
 cd /
-rm -rf "${BUILD_ROOT}"
+if [ -n "${BUILD_ROOT:-}" ]; then rm -rf "${BUILD_ROOT}"; fi
 
 # El contenedor del servidor corre como usuario sin privilegios (UID del nodo)
 # y con el rootfs de solo lectura: solo /home/container es escribible, asi que

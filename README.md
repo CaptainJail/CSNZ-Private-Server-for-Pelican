@@ -49,6 +49,21 @@ compila y el servidor arranca con **build 2784**.
 └── README.md
 ```
 
+## Instalación (rápida o compilando)
+
+Por defecto `INSTALL_MODE=auto`: el instalador intenta descargar el binario publicado en el
+último release (`PREBUILT_URL`) y, si no existe o falla, compila desde el código fuente. Así una
+instalación normal pasa de **10–30 min** a **1–2 min**.
+
+| `INSTALL_MODE` | Comportamiento |
+| --- | --- |
+| `auto` (por defecto) | Prueba el release; si falla, compila. |
+| `prebuilt` | Solo descarga el release (falla si no está disponible). |
+| `source` | Compila siempre desde `GIT_REPO`/`GIT_REF`. |
+
+Para que exista el binario, el workflow del repo debe haber publicado un tag `v*`
+(ver [CI y releases](#ci-y-releases)). Si aún no hay release, deja `auto` y compilará.
+
 ## Requisitos del nodo
 
 - Wings/Pelican en **Linux** (x86_64, arm64 o armv7) con Docker.
@@ -220,6 +235,8 @@ Notas:
 | `GIT_REF` | `main` | Rama, tag o commit a compilar (solo instalación). |
 | `BUILD_TYPE` | `Release` | `Release`, `RelWithDebInfo` o `Debug`. |
 | `BUILD_JOBS` | `2` | Compilación paralela (`0` = automático). |
+| `INSTALL_MODE` | `auto` | `auto` (release y si falla compila), `prebuilt` (solo release), `source` (solo compilar). |
+| `PREBUILT_URL` | release del repo | URL del `.tar.gz` con `bin/` precompilado. Vacío desactiva la descarga. |
 
 > `SERVER_IP` y `SERVER_PORT` son reservadas por el panel; por eso la IP de relay es `CSNZ_IP`.
 > El puerto sale de la allocation y se escribe en la config al arrancar.
@@ -269,6 +286,7 @@ preservan y restauran.
 | --- | --- |
 | Instalación OOM | `BUILD_JOBS=1` y/o subir RAM a 4 GB. |
 | **La compilación falla** (`>> ERROR: fallo la compilacion`) | Mira las líneas `error:` del log. Los fallos de `-Werror` ya se evitan; si aparece un error nuevo del código, abre un issue con el log. |
+| `AVISO: no se pudo descargar el binario precompilado` | Normal si aún no hay release; en `auto` sigue compilando. Si hay release, revisa que el repo sea accesible y que `PREBUILT_URL` apunte al asset correcto. |
 | `No space left on device` | Subir disco (mínimo 8 GB). |
 | **No arranca y dice `config invalida`** | Un fragmento de `config/` tiene JSON roto o falta un campo; el mensaje indica cuál. Puedes revisar con `jq . config/*.json`. |
 | `jq no disponible` en el log | Se descargó mal en la instalación; el servidor sigue arrancando en **modo simple** (sed) sin aplicar fragmentos. Vuelve a instalar o coloca `jq` en `tools/jq`. |
@@ -289,6 +307,8 @@ preservan y restauran.
 - Los submódulos (`KeyValues`, `wolfSSL`) activan `-Werror`, y GCC 12 emite falsos positivos con
   `-O3`; el instalador/parche lo degrada a `-Wno-error` y desactiva los tests de compilación
   (`BUILD_TESTKV=OFF` y `add_subdirectory(test)` comentado), que no hacen falta en producción.
+- CI en verde: `build-linux` compila en Debian 12, aplica el parche, arranca el binario
+  (smoke test) y publica el release con `csnz-server-linux.tar.gz`.
 - **Compilación y arranque verificados en un nodo real** (Debian 12, GCC 12, instalación desde
   Pelican, 2026-12-01). El servidor arranca y muestra `Server starts listening` (build 2784).
 - El arreglo más importante del parche es del **logger**: `CLoggerPrefix` no usaba sección

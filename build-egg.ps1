@@ -41,6 +41,8 @@ $variables = @(
     (Variable 'Version de CSNZ_Server (rama, tag o commit)' 'GIT_REF' 'main' $true $true 'required|string' 'Rama, tag o commit de CSNZ_Server que se compila al instalar. Usa main para la ultima version o el SHA de un commit para congelar una build concreta.'),
     (Variable 'Tipo de build' 'BUILD_TYPE' 'Release' $true $true 'required|string|in:Release,RelWithDebInfo,Debug' 'Configuracion de CMake usada al compilar.'),
     (Variable 'Trabajos de compilacion' 'BUILD_JOBS' '2' $true $true 'required|integer|min:0|max:32' 'Numero de procesos paralelos de compilacion (0 = automatico). Bajalo a 1 si el servidor se queda sin memoria durante la instalacion.')
+    (Variable 'Modo de instalacion' 'INSTALL_MODE' 'auto' $true $true 'required|string|in:auto,prebuilt,source' 'auto: intenta descargar el binario precompilado del release y, si falla, compila desde el codigo fuente. prebuilt: solo descarga (falla si no hay release). source: compila siempre.')
+    (Variable 'URL del binario precompilado' 'PREBUILT_URL' 'https://github.com/CaptainJail/CSNZ-Private-Server-for-Pelican/releases/latest/download/csnz-server-linux.tar.gz' $false $false 'nullable|string' 'Release con bin/ precompilado (generado por el workflow). Vacio desactiva la descarga. Solo se usa al instalar/reinstalar.')
 )
 
 $egg = [ordered]@{
