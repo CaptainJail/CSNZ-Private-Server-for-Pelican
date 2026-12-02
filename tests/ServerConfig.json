@@ -1,0 +1,44 @@
+{
+	"HostName": "CSO Server",
+	"Description": "",
+	"IP": "127.0.0.1",
+	"Port": "30002",
+	"TCPSendBufferSize": 131072,
+	"MaxPlayers": 100,
+	"WelcomeMessage": "https://discord.gg/EvUAY6D",
+	"RestartOnCrash": false,
+	"InventorySlotMax": 4000,
+	"CheckClientBuild": false,
+	"AllowedClientTimestamp": 0,
+	"AllowedLauncherVersion": 67,
+	"MaxRegistrationsPerIP": 3,
+	"SSL": false,
+	"Crypt": false,
+	"MainMenuSkinEvent": 0,
+	"BanListMaxSize": 300,
+	"Room": {
+		"HostConnectingMethod": 2,
+		"ValidateSettings": false
+	},
+	"DefaultUser": {
+		"Points": 100000,
+		"Loadouts": {
+			"0": {
+				"1": 24,
+				"2": 6,
+				"3": 161,
+				"4": 31
+			}
+		}
+	},
+	"Notices": {
+		"1": {
+			"Type": 0,
+			"Name": "Server information",
+			"Description": "Bienvenido"
+		}
+	},
+	"DedicatedServerWhitelist": [
+		"127.0.0.1"
+	]
+}

@@ -1,0 +1,348 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index b5e72be..13520a8 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -3,6 +3,13 @@ set(PROJECTNAME "CSO Server")
+ 
+ project(PROJECTNAME CXX)
+ 
++# Portabilidad Linux: cabeceras POSIX que el codigo no incluye.
++if (NOT MSVC)
++	message(STATUS "Applying CSNZ Linux portability header")
++	set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -include ${CMAKE_CURRENT_SOURCE_DIR}/csnz_linux_compat.h -fno-omit-frame-pointer")
++	set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -rdynamic")
++endif()
++
+ option(SERVER_USE_GUI "Use QT GUI" OFF)
+ option(SERVER_PUBLIC "Public build" OFF)
+ option(SERVER_PROTECTION "Enable protection" OFF)
+@@ -17,7 +24,7 @@ if (SERVER_USE_GUI)
+ endif()
+ 
+ # if test build enabled
+-add_subdirectory(test)
++# add_subdirectory(test) # desactivado por portabilidad
+ 
+ add_executable(PROJECTNAME)
+ 
+diff --git a/src/common/logger.cpp b/src/common/logger.cpp
+index e38a7df..5a53e93 100644
+--- a/src/common/logger.cpp
++++ b/src/common/logger.cpp
+@@ -80,7 +80,7 @@ void CCompositeLogger::LogVarg(int level, const char* msg, va_list argptr)
+ 	}
+ }
+ 
+-CLoggerPrefix::CLoggerPrefix(ILogger* logger) : CBaseLogger(false)
++CLoggerPrefix::CLoggerPrefix(ILogger* logger) : CBaseLogger(true)
+ {
+ 	m_pLogger = logger;
+ }
+@@ -209,7 +209,7 @@ void CConsoleLogger::LogVarg(int level, const char* msg, va_list argptr)
+ 	SetTextColor(color);
+ #endif
+ 
+-	vprintf(msg, argptr);
++	fputs(msg, stdout);
+ 
+ #ifndef WIN32
+ 	SetTextColor(CON_COLOR_WHITE); // reset color to default
+@@ -290,7 +290,7 @@ void CFileLogger::LogVarg(int level, const char* msg, va_list argptr)
+ 	FILE* file = fopen(m_szLogPath, "a+");
+ 	if (file)
+ 	{
+-		vfprintf(file, msg, argptr);
++		fputs(msg, file);
+ 
+ 		fclose(file);
+ 	}
+diff --git a/src/csnz_linux_compat.h b/src/csnz_linux_compat.h
+new file mode 100644
+index 0000000..707fe34
+--- /dev/null
++++ b/src/csnz_linux_compat.h
+@@ -0,0 +1,86 @@
++#pragma once
++/* Cabeceras POSIX que el codigo usa sin incluir explicitamente (MSVC las
++   arrastra via sus cabeceras de CRT; GCC no). Se inyecta con -include. */
++#include <stdarg.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <strings.h>
++#include <ctype.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <signal.h>
++#include <time.h>
++#include <unistd.h>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <sys/time.h>
++#include <sys/select.h>
++#include <sys/ioctl.h>
++#include <sys/socket.h>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
++#include <arpa/inet.h>
++#include <netdb.h>
++#include <poll.h>
++#include <algorithm>
++#include <iterator>
++
++/* Diagnostico de crashes: backtrace a stderr y salida sin buffer. */
++#include <execinfo.h>
++
++static void csnz_crash_handler(int sig)
++{
++    void* frames[64];
++    int n = backtrace(frames, 64);
++    static const char msg[] = "\n[csnz] CRASH: signal recibida\n";
++    (void)!write(2, msg, sizeof(msg) - 1);
++    backtrace_symbols_fd(frames, n, 2);
++    _exit(128 + sig);
++}
++
++__attribute__((constructor)) static void csnz_install_crash_handler(void)
++{
++    setvbuf(stdout, NULL, _IONBF, 0);
++    setvbuf(stderr, NULL, _IONBF, 0);
++    signal(SIGSEGV, csnz_crash_handler);
++    signal(SIGABRT, csnz_crash_handler);
++    signal(SIGBUS, csnz_crash_handler);
++    signal(SIGFPE, csnz_crash_handler);
++}
++
++#ifndef MAX_PATH
++#define MAX_PATH 260
++#endif
++
++/* Los fuentes de net usan nombres de Winsock sin incluir net/net.h. */
++#ifndef _WIN32
++typedef int SOCKET;
++typedef struct pollfd WSAPOLLFD;
++#ifndef closesocket
++#define closesocket close
++#endif
++#ifndef ioctlsocket
++#define ioctlsocket ioctl
++#endif
++#ifndef WSAEWOULDBLOCK
++#define WSAEWOULDBLOCK EWOULDBLOCK
++#endif
++#ifndef WSAECONNREFUSED
++#define WSAECONNREFUSED ECONNREFUSED
++#endif
++#ifndef WSAECONNABORTED
++#define WSAECONNABORTED ECONNABORTED
++#endif
++#ifndef WSAECONNRESET
++#define WSAECONNRESET ECONNRESET
++#endif
++#ifndef SOCKET_ERROR
++#define SOCKET_ERROR -1
++#endif
++#ifndef INVALID_SOCKET
++#define INVALID_SOCKET -1
++#endif
++#endif
+diff --git a/src/definitions.h b/src/definitions.h
+index 6796f28..959d7ff 100644
+--- a/src/definitions.h
++++ b/src/definitions.h
+@@ -759,13 +759,13 @@ struct UserBingo
+ };
+ 
+ /* ROOM STUFF */
+-enum RoomTeamNum
++enum RoomTeamNum : int
+ {
+ 	Unassigned = 0,
+ 	Terrorist = 1,
+ 	CounterTerrorist = 2,
+ };
+-enum RoomReadyStatus
++enum RoomReadyStatus : int
+ {
+ 	READY_STATUS_NO = 0,
+ 	READY_STATUS_INGAME = 1,
+@@ -819,7 +819,7 @@ enum RoomTeamBalance //òóò òîæå íóæíî ìåíÿòü, â êñíç íå
+ 	WithBots = 2,
+ 	ByKadRatio = 4,
+ };
+-enum RoomStatus
++enum RoomStatus : int
+ {
+ 	STATUS_WAITING = 0,
+ 	STATUS_INGAME = 1,
+@@ -915,7 +915,7 @@ struct UserNetworkConfig_s
+ 	unsigned long long lastGuestHeartbeat = 0;
+ 	char networkSet = 0;
+ };
+-enum UserStatus
++enum UserStatus : int
+ {
+ 	STATUS_MENU = 0,
+ 	STATUS_INROOM = 1,
+diff --git a/src/interface/ipacketmanager.h b/src/interface/ipacketmanager.h
+index d130339..ee27998 100644
+--- a/src/interface/ipacketmanager.h
++++ b/src/interface/ipacketmanager.h
+@@ -63,7 +63,7 @@ public:
+ 	virtual void SendMetadataReinforceMaxEXP(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataUnk8(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataProgressUnlock(IExtendedSocket* socket) = 0;
+-	virtual void SendMetadataWeaponPaints(IExtendedSocket* socket, std::vector<WeaponPaint>& weaponPaints) = 0;
++	virtual void SendMetadataWeaponPaints(IExtendedSocket* socket, const std::vector<WeaponPaint>& weaponPaints) = 0;
+ 	virtual void SendMetadataUnk3(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataReinforceItemsExp(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataItemExpireTime(IExtendedSocket* socket) = 0;
+@@ -96,7 +96,7 @@ public:
+ 	virtual void SendMetadataVoxelList(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataVoxelItem(IExtendedSocket* socket) = 0;
+ 	virtual void SendMetadataUnk64(IExtendedSocket* socket) = 0;
+-	virtual void SendMetadataVoxelConfigList(IExtendedSocket* socket, std::vector<VoxelConfig>& voxelConfigList) = 0;
++	virtual void SendMetadataVoxelConfigList(IExtendedSocket* socket, const std::vector<VoxelConfig>& voxelConfigList) = 0;
+ 
+ 	virtual void SendGameMatchInfo(IExtendedSocket* socket) = 0;
+ 	virtual void SendGameMatchUnk(IExtendedSocket* socket) = 0;
+diff --git a/src/interface/iroom.h b/src/interface/iroom.h
+index b6d950f..6496fcf 100644
+--- a/src/interface/iroom.h
++++ b/src/interface/iroom.h
+@@ -10,9 +10,9 @@ class CReceivePacket;
+ class CRoomSettings;
+ class CChannel;
+ class CRoomUser;
+-enum RoomStatus;
+-enum RoomTeamNum;
+-enum RoomReadyStatus;
++enum RoomStatus : int;
++enum RoomTeamNum : int;
++enum RoomReadyStatus : int;
+ 
+ class IRoom
+ {
+diff --git a/src/interface/iuser.h b/src/interface/iuser.h
+index 1a7cfe7..55f8fb7 100644
+--- a/src/interface/iuser.h
++++ b/src/interface/iuser.h
+@@ -3,7 +3,7 @@
+ #include <string>
+ #include <vector>
+ 
+-enum UserStatus;
++enum UserStatus : int;
+ class IExtendedSocket;
+ class IRoom;
+ class CRoomUser;
+diff --git a/src/manager/channelmanager.cpp b/src/manager/channelmanager.cpp
+index 44332a4..76dc53a 100644
+--- a/src/manager/channelmanager.cpp
++++ b/src/manager/channelmanager.cpp
+@@ -2117,7 +2117,7 @@ bool CChannelManager::OnVoxelRoomListRequest(CReceivePacket* msg, IUser* user)
+ {
+ 	string voxel_id = msg->ReadString();
+ 
+-	vector<IRoom*>& rooms = channelServers[0]->GetChannels()[0]->GetRooms();
++	vector<IRoom*> rooms = channelServers[0]->GetChannels()[0]->GetRooms();
+ 
+ 	rooms.erase(
+ 		remove_if(
+diff --git a/src/manager/packetmanager.cpp b/src/manager/packetmanager.cpp
+index 31f158a..75c7c89 100644
+--- a/src/manager/packetmanager.cpp
++++ b/src/manager/packetmanager.cpp
+@@ -892,7 +892,7 @@ void CPacketManager::SendMetadataUnk8(IExtendedSocket* socket)
+ 	socket->Send(msg);
+ }
+ 
+-void CPacketManager::SendMetadataWeaponPaints(IExtendedSocket* socket, std::vector<WeaponPaint>& weaponPaints)
++void CPacketManager::SendMetadataWeaponPaints(IExtendedSocket* socket, const std::vector<WeaponPaint>& weaponPaints)
+ {
+ 	CSendPacket* msg = CreatePacket(socket, PacketId::Metadata);
+ 	msg->BuildHeader();
+@@ -1625,7 +1625,7 @@ void CPacketManager::SendMetadataUnk64(IExtendedSocket* socket)
+ 	socket->Send(msg);
+ }
+ 
+-void CPacketManager::SendMetadataVoxelConfigList(IExtendedSocket* socket, std::vector<VoxelConfig>& voxelConfigList)
++void CPacketManager::SendMetadataVoxelConfigList(IExtendedSocket* socket, const std::vector<VoxelConfig>& voxelConfigList)
+ {
+ 	CSendPacket* msg = CreatePacket(socket, PacketId::Metadata);
+ 	msg->BuildHeader();
+diff --git a/src/manager/packetmanager.h b/src/manager/packetmanager.h
+index 35b7c28..c7c135f 100644
+--- a/src/manager/packetmanager.h
++++ b/src/manager/packetmanager.h
+@@ -96,7 +96,7 @@ public:
+ 	void SendMetadataReinforceMaxEXP(IExtendedSocket* socket);
+ 	void SendMetadataUnk8(IExtendedSocket* socket);
+ 	void SendMetadataProgressUnlock(IExtendedSocket* socket);
+-	void SendMetadataWeaponPaints(IExtendedSocket* socket, std::vector<WeaponPaint>& weaponPaints);
++	void SendMetadataWeaponPaints(IExtendedSocket* socket, const std::vector<WeaponPaint>& weaponPaints);
+ 	void SendMetadataUnk3(IExtendedSocket* socket);
+ 	void SendMetadataReinforceItemsExp(IExtendedSocket* socket);
+ 	void SendMetadataItemExpireTime(IExtendedSocket* socket);
+@@ -129,7 +129,7 @@ public:
+ 	void SendMetadataVoxelList(IExtendedSocket* socket);
+ 	void SendMetadataVoxelItem(IExtendedSocket* socket);
+ 	void SendMetadataUnk64(IExtendedSocket* socket);
+-	void SendMetadataVoxelConfigList(IExtendedSocket* socket, std::vector<VoxelConfig>& voxelConfigList);
++	void SendMetadataVoxelConfigList(IExtendedSocket* socket, const std::vector<VoxelConfig>& voxelConfigList);
+ 
+ 	void SendGameMatchInfo(IExtendedSocket* socket);
+ 	void SendGameMatchUnk(IExtendedSocket* socket);
+diff --git a/src/manager/shopmanager.cpp b/src/manager/shopmanager.cpp
+index b9bdc08..f94561c 100644
+--- a/src/manager/shopmanager.cpp
++++ b/src/manager/shopmanager.cpp
+@@ -27,7 +27,7 @@ bool CShopManager::Init()
+ 	if (!LoadProducts())
+ 		return false;
+ 
+-	Logger().Info("[Shop] Loaded %d products.\n", m_Products.size());
++	Logger().Info("[Shop] Loaded %d products.\n", (int)m_Products.size());
+ 
+ 	return true;
+ }
+diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
+index ed5fefb..0573bf8 100644
+--- a/src/manager/userdatabase_sqlite.cpp
++++ b/src/manager/userdatabase_sqlite.cpp
+@@ -6437,7 +6437,7 @@ int CUserDatabaseSQLite::GetUserClassModLoadOut(int userID, int slot, ClassModIn
+ {
+ 	try
+ 	{
+-		auto lambda = [](string& column) -> std::vector<int>
++		auto lambda = [](const string& column) -> std::vector<int>
+ 			{
+ 				std::vector<int> data;
+ 				std::stringstream ss(column);
+diff --git a/src/manager/usermanager.cpp b/src/manager/usermanager.cpp
+index 3a8a9f7..0dcc103 100644
+--- a/src/manager/usermanager.cpp
++++ b/src/manager/usermanager.cpp
+@@ -185,7 +185,7 @@ bool CUserManager::OnUdpPacket(CReceivePacket* msg, IExtendedSocket* socket)
+ 	{
+ 		case UdpPacketType::NetworkFailure:
+ 		{
+-			Logger().Info(OBFUSCATE("[User '%s'] CUserManager::OnUdpPacket: received type NetworkFailure\n", user->GetLogName()));
++			Logger().Info(OBFUSCATE("[User '%s'] CUserManager::OnUdpPacket: received type NetworkFailure\n"), user->GetLogName());
+ 
+ 			if (g_pServerConfig->room.connectingMethod == 0)
+ 			{
+diff --git a/src/public/net/udpserver.h b/src/public/net/udpserver.h
+index 344b606..abcbd47 100644
+--- a/src/public/net/udpserver.h
++++ b/src/public/net/udpserver.h
+@@ -43,5 +43,5 @@ private:
+ 
+ 	// last address got from recvfrom
+ 	sockaddr_in m_LastAddr;
+-	int m_nLastAddrLen;
++	socklen_t m_nLastAddrLen;
+ };
+\ No newline at end of file

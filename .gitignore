@@ -1,0 +1,10 @@
+# Artefactos locales
+tests/tmp/
+build/
+*.log
+*.db3
+*.bak
+
+# Windows
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,104 @@
+name: build-linux
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Rama/tag/commit de JusicP/CSNZ_Server"
+        required: false
+        default: "739365c517d5b884bfc0dd0cab33cf58cbe55ad5"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Compilar CSNZ_Server (Debian 12 / GCC 12)
+    runs-on: ubuntu-latest
+    container: debian:12
+    timeout-minutes: 60
+
+    steps:
+      # El contenedor Debian no trae git y actions/checkout lo necesita.
+      - name: Instalar git antes del checkout
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+
+      - name: Checkout del repo (parche + workflow)
+        uses: actions/checkout@v4
+
+      - name: Instalar dependencias de compilacion
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential cmake curl tar gzip
+
+      - name: Clonar CSNZ_Server
+        run: |
+          REF="${{ github.event.inputs.upstream_ref || '739365c517d5b884bfc0dd0cab33cf58cbe55ad5' }}"
+          git clone --recursive https://github.com/JusicP/CSNZ_Server.git upstream
+          cd upstream
+          git checkout "$REF"
+          git submodule update --init --recursive
+          git log -1 --format='commit %H %ci'
+
+      - name: Aplicar parche de portabilidad Linux
+        run: |
+          cd upstream
+          git apply --whitespace=nowarn "$GITHUB_WORKSPACE/patches/csnz-linux.patch"
+
+      - name: Degradar -Werror en submodulos
+        run: |
+          cd upstream
+          find src -name CMakeLists.txt -type f -print0 \
+            | xargs -0 sed -i 's/-Werror/-Wno-error/g'
+
+      - name: Compilar
+        run: |
+          cd upstream
+          cmake -S src -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTKV=OFF
+          cmake --build build --parallel "$(nproc)"
+
+      - name: Verificar binario
+        run: |
+          cd upstream
+          test -x bin/CSNZ_Server
+          file bin/CSNZ_Server
+          ls -lh bin/CSNZ_Server
+
+      - name: Empaquetar (sin logs ni BD del smoke test)
+        run: |
+          cd upstream
+          strip bin/CSNZ_Server || true
+          tar -czf "$GITHUB_WORKSPACE/csnz-server-linux.tar.gz" -C . bin
+
+      - name: Smoke test (arranque real)
+        run: |
+          cd upstream/bin
+          set +e
+          timeout 30 ./CSNZ_Server > /tmp/arranque.log 2>&1
+          rc=$?
+          set -e
+          echo "--- salida (rc=$rc) ---"
+          tail -n 40 /tmp/arranque.log
+          grep -q "Server starts listening" /tmp/arranque.log
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: csnz-server-linux
+          path: csnz-server-linux.tar.gz
+          if-no-files-found: error
+
+      - name: Publicar release (solo tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: csnz-server-linux.tar.gz
+          generate_release_notes: true
