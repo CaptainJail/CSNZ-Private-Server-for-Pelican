@@ -24,21 +24,22 @@ index 44332a4..4701884 100644
  				}
  			}
 diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
-index ed5fefb..1a9b4ae 100644
+index ed5fefb..dcfbaa8 100644
 --- a/src/manager/userdatabase_sqlite.cpp
 +++ b/src/manager/userdatabase_sqlite.cpp
-@@ -8,6 +8,10 @@
+@@ -8,6 +8,11 @@
  
  #include "common/utils.h"
  
 +#include <random>
 +
++#include <wolfssl/wolfcrypt/types.h>
 +#include <wolfssl/wolfcrypt/sha256.h>
 +
  #include "user/userfastbuy.h"
  #include "user/userinventoryitem.h"
  #ifdef WIN32
-@@ -23,6 +27,89 @@ using namespace std;
+@@ -23,6 +28,89 @@ using namespace std;
  //#define OBFUSCATE(data) (string)AY_OBFUSCATE_KEY(data, 'F')
  #undef OBFUSCATE
  #define OBFUSCATE(data) (char*)AY_OBFUSCATE_KEY(data, 'F')
@@ -75,8 +76,8 @@ index ed5fefb..1a9b4ae 100644
 +
 +std::string Sha256Hex(const std::string& data)
 +{
-+	unsigned char digest[WC_SHA256_DIGEST_SIZE];
-+	wc_Sha256Hash((const byte*)data.data(), (word32)data.size(), digest);
++	unsigned char digest[32]; // SHA-256 siempre produce 32 bytes
++	wc_Sha256Hash((const unsigned char*)data.data(), (unsigned int)data.size(), digest);
 +	return ToHex(digest, sizeof(digest));
 +}
 +
@@ -128,7 +129,7 @@ index ed5fefb..1a9b4ae 100644
  
  CUserDatabaseSQLite g_UserDatabase;
  
-@@ -267,9 +354,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -267,9 +355,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  		}
  		else
  		{
@@ -139,7 +140,7 @@ index ed5fefb..1a9b4ae 100644
  
  			if (!queryGetUser.executeStep())
  			{
-@@ -277,6 +363,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -277,6 +364,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  			}
  
  			userID = queryGetUser.getColumn(0);
@@ -163,7 +164,7 @@ index ed5fefb..1a9b4ae 100644
  		}
  
  		GetUserBan(userID, ban);
-@@ -395,7 +498,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
+@@ -395,7 +499,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
  
  		SQLite::Statement query(m_Database, OBFUSCATE("INSERT INTO User VALUES ((SELECT userIDNext FROM UserDist), ?, ?, ?, ?, 0, 0, 0, 0)"));
  		query.bind(1, userName);
