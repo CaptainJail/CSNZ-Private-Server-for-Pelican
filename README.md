@@ -265,6 +265,27 @@ ALLOWED_LAUNCHER_VERSION = <versión de tu launcher>
 
 Si no estás seguro, déjalo en `false` (así funciona con cualquier build).
 
+## Datos del release EoS (modos/objetos que faltan)
+
+El binario Linux del repo es correcto, pero sus tablas (`bin/Data`, `Shop.json`, etc.) pueden no
+coincidir con la build de tu cliente. Si faltan modos en el lobby, items o ves
+`Unimplemented packet: 194/167/177/123/192` en consola:
+
+1. Consigue el release de datos **`Release_CSNZ_06.11.26_EoS`** (tar del Discord del proyecto).
+2. Sube a `/home/container/` un zip con `bin/` (exe opcional, `Data/`, JSON/CSV) y `config/`
+   generados desde su `ServerConfig.json`, y **extráelo en la raíz** del servidor.
+3. Reinicia: el `start.sh` regenera `bin/ServerConfig.json` desde `config/` y el cliente recibe
+   los metadatos EoS.
+
+Notas:
+
+- Esto **no cambia el binario**: sigues usando el Linux compilado (build 2784); solo cambian datos
+  y fragmentos de config.
+- **Al reinstalar**, el egg vuelve a poner los datos del repo: si usas el pack EoS, vuelve a
+  extraerlo después de cada reinstalación. La BD (`bin/UserDatabase.db3`) se conserva.
+- Los `Unimplemented packet` que queden son *known issues* del proyecto (armas nuevas,
+  Scenario TX, desensamblado), no un fallo de conexión.
+
 ## Red y P2P
 
 - Puerto necesario: **30002 TCP + UDP** (o el de tu allocation, siempre ≥ 1024).
