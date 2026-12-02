@@ -147,4 +147,20 @@ if (NOT MSVC)\
 	set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -rdynamic")\
 endif()' src/CMakeLists.txt
 
+# 13) Correcciones de UB detectadas al compilar con GCC:
+#     - buffer de 8 bytes para "Set #%d" (overflow con indices de 3 cifras)
+sed -i 's/char name\[8\];/char name[32];/g' src/serverconfig.cpp
+sed -i 's/sprintf(name, OBFUSCATE("Set #%d"), loadoutIdx++);/snprintf(name, sizeof(name), OBFUSCATE("Set #%d"), loadoutIdx++);/g' src/serverconfig.cpp
+#     - delete de CReceivePacket con tipo incompleto (no llamaba al destructor)
+sed -i '1a #include "net/receivepacket.h"' src/net/tcpclient.cpp src/net/tcpserver.cpp
+#     - destructores no virtuales en clases polimorficas
+sed -i 's/^\([[:space:]]*\)~CServerInstance();/\1virtual ~CServerInstance();/' src/serverinstance.h
+sed -i '/^class ILogger$/{n;a\	virtual ~ILogger() = default;
+}' src/common/logger.h
+#     - printf("%p") con puntero a clase (debe ser void*)
+sed -i 's/printf("~CBaseManager called, %p\\n\\n", this);/printf("~CBaseManager called, %p\\n\\n", (void*)this);/' src/manager/manager.h
+sed -i 's/GetName().c_str(), this);/GetName().c_str(), (void*)this);/' src/manager/manager.h
+#     - orden de inicializacion de Randomer (-Wreorder)
+sed -i 's/dis(0, max), gen(std::random_device()())/gen(std::random_device()()), dis(0, max)/' src/common/utils.h
+sed -i 's/dis(0, max), gen(seed)/gen(seed), dis(0, max)/' src/common/utils.h
 echo "parches aplicados"

@@ -28,6 +28,7 @@ compila y el servidor arranca con **build 2784**.
 | `patches/csnz-linux.patch` | Parche unificado de portabilidad Linux (lo usa la CI). |
 | `patches/apply.sh` | Aplica el parche a mano sobre una copia del upstream (referencia). |
 | `data/eos-06.11.26.tar.gz` | Pack de datos del release EoS (metadatos, item/map/shop) que el instalador aplica. |
+| `AUDIT.md` | Auditoría técnica del servidor upstream (severidad, evidencia, issues propuestos). |
 | `.github/workflows/build-linux.yml` | CI: compila, prueba el arranque y publica releases. |
 | `tests/` | Pruebas de sintaxis, merge de fragmentos, validación y modo sin jq. |
 

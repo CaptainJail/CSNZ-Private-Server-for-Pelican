@@ -152,6 +152,21 @@ sed -i 's/m_Products\.size());/(int)m_Products.size());/' src/manager/shopmanage
 
 
 
+# Buffer de 8 bytes para "Set #%d": overflow con indices de 3 cifras.
+sed -i 's/char name\[8\];/char name[32];/g' src/serverconfig.cpp
+sed -i 's/sprintf(name, OBFUSCATE("Set #%d"), loadoutIdx++);/snprintf(name, sizeof(name), OBFUSCATE("Set #%d"), loadoutIdx++);/g' src/serverconfig.cpp
+# delete de CReceivePacket con tipo incompleto: no llamaba al destructor.
+sed -i '1a #include "net/receivepacket.h"' src/net/tcpclient.cpp src/net/tcpserver.cpp
+# Destructores no virtuales en clases polimorficas.
+sed -i 's/^\([[:space:]]*\)~CServerInstance();/\1virtual ~CServerInstance();/' src/serverinstance.h
+sed -i '/^class ILogger$/{n;a\	virtual ~ILogger() = default;
+}' src/common/logger.h
+# printf("%p") con puntero a clase.
+sed -i 's/printf("~CBaseManager called, %p\\n\\n", this);/printf("~CBaseManager called, %p\\n\\n", (void*)this);/' src/manager/manager.h
+sed -i 's/GetName().c_str(), this);/GetName().c_str(), (void*)this);/' src/manager/manager.h
+# Orden de inicializacion de Randomer.
+sed -i 's/dis(0, max), gen(std::random_device()())/gen(std::random_device()()), dis(0, max)/' src/common/utils.h
+sed -i 's/dis(0, max), gen(seed)/gen(seed), dis(0, max)/' src/common/utils.h
 # El codigo usa funciones POSIX (strncasecmp, va_list, close, EWOULDBLOCK...)
 # sin incluir sus cabeceras, algo que MSVC tolera pero GCC no. Se fuerza la
 # inclusion de estas cabeceras en todas las unidades de compilacion C++.

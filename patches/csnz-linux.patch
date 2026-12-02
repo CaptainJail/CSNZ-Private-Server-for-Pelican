@@ -56,98 +56,33 @@ index e38a7df..5a53e93 100644
  
  		fclose(file);
  	}
-diff --git a/src/csnz_linux_compat.h b/src/csnz_linux_compat.h
-new file mode 100644
-index 0000000..707fe34
---- /dev/null
-+++ b/src/csnz_linux_compat.h
-@@ -0,0 +1,86 @@
-+#pragma once
-+/* Cabeceras POSIX que el codigo usa sin incluir explicitamente (MSVC las
-+   arrastra via sus cabeceras de CRT; GCC no). Se inyecta con -include. */
-+#include <stdarg.h>
-+#include <stddef.h>
-+#include <stdint.h>
-+#include <stdio.h>
-+#include <stdlib.h>
-+#include <string.h>
-+#include <strings.h>
-+#include <ctype.h>
-+#include <errno.h>
-+#include <fcntl.h>
-+#include <signal.h>
-+#include <time.h>
-+#include <unistd.h>
-+#include <sys/types.h>
-+#include <sys/stat.h>
-+#include <sys/time.h>
-+#include <sys/select.h>
-+#include <sys/ioctl.h>
-+#include <sys/socket.h>
-+#include <netinet/in.h>
-+#include <netinet/tcp.h>
-+#include <arpa/inet.h>
-+#include <netdb.h>
-+#include <poll.h>
-+#include <algorithm>
-+#include <iterator>
-+
-+/* Diagnostico de crashes: backtrace a stderr y salida sin buffer. */
-+#include <execinfo.h>
-+
-+static void csnz_crash_handler(int sig)
-+{
-+    void* frames[64];
-+    int n = backtrace(frames, 64);
-+    static const char msg[] = "\n[csnz] CRASH: signal recibida\n";
-+    (void)!write(2, msg, sizeof(msg) - 1);
-+    backtrace_symbols_fd(frames, n, 2);
-+    _exit(128 + sig);
-+}
-+
-+__attribute__((constructor)) static void csnz_install_crash_handler(void)
-+{
-+    setvbuf(stdout, NULL, _IONBF, 0);
-+    setvbuf(stderr, NULL, _IONBF, 0);
-+    signal(SIGSEGV, csnz_crash_handler);
-+    signal(SIGABRT, csnz_crash_handler);
-+    signal(SIGBUS, csnz_crash_handler);
-+    signal(SIGFPE, csnz_crash_handler);
-+}
-+
-+#ifndef MAX_PATH
-+#define MAX_PATH 260
-+#endif
-+
-+/* Los fuentes de net usan nombres de Winsock sin incluir net/net.h. */
-+#ifndef _WIN32
-+typedef int SOCKET;
-+typedef struct pollfd WSAPOLLFD;
-+#ifndef closesocket
-+#define closesocket close
-+#endif
-+#ifndef ioctlsocket
-+#define ioctlsocket ioctl
-+#endif
-+#ifndef WSAEWOULDBLOCK
-+#define WSAEWOULDBLOCK EWOULDBLOCK
-+#endif
-+#ifndef WSAECONNREFUSED
-+#define WSAECONNREFUSED ECONNREFUSED
-+#endif
-+#ifndef WSAECONNABORTED
-+#define WSAECONNABORTED ECONNABORTED
-+#endif
-+#ifndef WSAECONNRESET
-+#define WSAECONNRESET ECONNRESET
-+#endif
-+#ifndef SOCKET_ERROR
-+#define SOCKET_ERROR -1
-+#endif
-+#ifndef INVALID_SOCKET
-+#define INVALID_SOCKET -1
-+#endif
-+#endif
+diff --git a/src/common/logger.h b/src/common/logger.h
+index 40b4571..56a5ba1 100644
+--- a/src/common/logger.h
++++ b/src/common/logger.h
+@@ -22,6 +22,7 @@ enum LogLevel
+  */
+ class ILogger
+ {
++	virtual ~ILogger() = default;
+ public:
+ 	virtual void Log(int level, const char* msg, ...) = 0;
+ 	virtual void LogVarg(int level, const char* msg, va_list arg) = 0;
+diff --git a/src/common/utils.h b/src/common/utils.h
+index 6fef551..e4ce3d9 100644
+--- a/src/common/utils.h
++++ b/src/common/utils.h
+@@ -29,8 +29,8 @@ private:
+ 	std::mt19937 gen;
+ 	std::uniform_int_distribution<size_t> dis;
+ public:
+-	inline Randomer(size_t max) : dis(0, max), gen(std::random_device()()) {}
+-	inline Randomer(size_t max, unsigned int seed) : dis(0, max), gen(seed) {}
++	inline Randomer(size_t max) : gen(std::random_device()()), dis(0, max) {}
++	inline Randomer(size_t max, unsigned int seed) : gen(seed), dis(0, max) {}
+ 	inline size_t operator()() { return dis(gen); }
+ 	// if you want predictable numbers
+ 	inline void SetSeed(unsigned int seed) { gen.seed(seed); }
 diff --git a/src/definitions.h b/src/definitions.h
 index 6796f28..959d7ff 100644
 --- a/src/definitions.h
@@ -251,6 +186,27 @@ index 44332a4..76dc53a 100644
  
  	rooms.erase(
  		remove_if(
+diff --git a/src/manager/manager.h b/src/manager/manager.h
+index 0faa468..802f3b1 100644
+--- a/src/manager/manager.h
++++ b/src/manager/manager.h
+@@ -57,14 +57,14 @@ public:
+ 
+ 	virtual ~CBaseManager()
+ 	{
+-		printf("~CBaseManager called, %p\n\n", this);
++		printf("~CBaseManager called, %p\n\n", (void*)this);
+ 
+ 		Manager().RemoveManager(this);
+ 	}
+ 
+ 	// stub methods
+ 	virtual bool Init() { return true; }
+-	virtual void Shutdown() { printf("%s Shutdown called, %p\n", GetName().c_str(), this); }
++	virtual void Shutdown() { printf("%s Shutdown called, %p\n", GetName().c_str(), (void*)this); }
+ 	virtual bool CanReload() { return m_bCanReload; }
+ 	virtual std::string GetName() { return m_Name; }
+ 	virtual void OnSecondTick(time_t curTime) {}
 diff --git a/src/manager/packetmanager.cpp b/src/manager/packetmanager.cpp
 index 31f158a..75c7c89 100644
 --- a/src/manager/packetmanager.cpp
@@ -334,6 +290,26 @@ index 3a8a9f7..0dcc103 100644
  
  			if (g_pServerConfig->room.connectingMethod == 0)
  			{
+diff --git a/src/net/tcpclient.cpp b/src/net/tcpclient.cpp
+index f5a9fff..cfa9ea4 100644
+--- a/src/net/tcpclient.cpp
++++ b/src/net/tcpclient.cpp
+@@ -1,4 +1,5 @@
+ #include "net/tcpclient.h"
++#include "net/receivepacket.h"
+ #include "net/extendedsocket.h"
+ #include "net/socketshared.h"
+ 
+diff --git a/src/net/tcpserver.cpp b/src/net/tcpserver.cpp
+index d35947b..2cc25ca 100644
+--- a/src/net/tcpserver.cpp
++++ b/src/net/tcpserver.cpp
+@@ -1,4 +1,5 @@
+ #include "net/tcpserver.h"
++#include "net/receivepacket.h"
+ #include "net/extendedsocket.h"
+ #include "interface/net/iserverlistener.h"
+ #include "serverconfig.h"
 diff --git a/src/public/net/udpserver.h b/src/public/net/udpserver.h
 index 344b606..abcbd47 100644
 --- a/src/public/net/udpserver.h
@@ -346,3 +322,42 @@ index 344b606..abcbd47 100644
 +	socklen_t m_nLastAddrLen;
  };
 \ No newline at end of file
+diff --git a/src/serverconfig.cpp b/src/serverconfig.cpp
+index 5c46b82..c169bcf 100644
+--- a/src/serverconfig.cpp
++++ b/src/serverconfig.cpp
+@@ -1118,8 +1118,8 @@ bool CServerConfig::Load()
+ 				ordered_json jLoadouts = jDefUser["Loadouts"];
+ 				for (auto& jItem : jLoadouts)
+ 				{
+-					char name[8];
+-					sprintf(name, OBFUSCATE("Set #%d"), loadoutIdx++);
++					char name[32];
++					snprintf(name, sizeof(name), OBFUSCATE("Set #%d"), loadoutIdx++);
+ 
+ 					vector<int> items;
+ 					for (int i = 1; i <= LOADOUT_SLOT_COUNT; i++)
+@@ -1134,8 +1134,8 @@ bool CServerConfig::Load()
+ 				{
+ 					for (int i = 0; i < (LOADOUT_COUNT - loadoutCount); i++)
+ 					{
+-						char name[8];
+-						sprintf(name, OBFUSCATE("Set #%d"), loadoutIdx++);
++						char name[32];
++						snprintf(name, sizeof(name), OBFUSCATE("Set #%d"), loadoutIdx++);
+ 
+ 						vector<int> items;
+ 						items.push_back(24);
+diff --git a/src/serverinstance.h b/src/serverinstance.h
+index 4b04d0b..f9d55f9 100644
+--- a/src/serverinstance.h
++++ b/src/serverinstance.h
+@@ -11,7 +11,7 @@ class CServerInstance : public IServerInstance, IServerListenerTCP, IServerListe
+ {
+ public:
+ 	CServerInstance();
+-	~CServerInstance();
++	virtual ~CServerInstance();
+ 
+ 	bool Init();
+ 	bool Reload();
