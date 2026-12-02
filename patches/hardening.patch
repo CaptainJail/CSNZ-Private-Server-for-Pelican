@@ -1,0 +1,91 @@
+diff --git a/src/net/receivepacket.cpp b/src/net/receivepacket.cpp
+index 0ed2f7b..c3b4e27 100644
+--- a/src/net/receivepacket.cpp
++++ b/src/net/receivepacket.cpp
+@@ -206,14 +206,26 @@ float CReceivePacket::ReadFloat(bool bigEndian)
+  */
+ string CReceivePacket::ReadString()
+ {
+-	if (!CanReadBytes(1))
++	const int maxLen = 4096;
++	string str;
++
++	for (int i = 0; i < maxLen; i++)
+ 	{
+-		Logger().Error("ReadString: out of buffer, packet id: %d, len: %d, offset: %d\n", m_nPacketID, m_nLength, m_Buffer.getReadOffset());
+-		return "";
++		if (!CanReadBytes(1))
++		{
++			Logger().Error("ReadString: out of buffer, packet id: %d, len: %d, offset: %d\n", m_nPacketID, m_nLength, m_Buffer.getReadOffset());
++			return "";
++		}
++
++		char c = (char)m_Buffer.readUInt8();
++		if (c == '\0')
++			return str;
++
++		str += c;
+ 	}
+ 
+-	string str = m_Buffer.readStr();
+-	return str;
++	Logger().Error("ReadString: string exceeds %d bytes, packet id: %d\n", maxLen, m_nPacketID);
++	return "";
+ }
+ 
+ /**
+@@ -275,5 +287,14 @@ void CReceivePacket::SetBufferAndParse(const Buffer& buf)
+  */
+ bool CReceivePacket::CanReadBytes(int len)
+ {
+-	return (m_nLength + 4) >= m_Buffer.getReadOffset() + len;
++	if (len < 0)
++		return false;
++
++	const unsigned long long size = (unsigned long long)m_Buffer.getBuffer().size();
++	const unsigned long long offset = m_Buffer.getReadOffset();
++
++	if (offset > size)
++		return false;
++
++	return (unsigned long long)len <= size - offset;
+ }
+\ No newline at end of file
+diff --git a/src/serverinstance.cpp b/src/serverinstance.cpp
+index 0e00d68..c7c6765 100644
+--- a/src/serverinstance.cpp
++++ b/src/serverinstance.cpp
+@@ -19,6 +19,7 @@
+ #include "common/buildnum.h"
+ #include "common/net/netdefs.h"
+ #include "common/utils.h"
++#include <exception>
+ 
+ #include "csvtable.h"
+ #include "serverconfig.h"
+@@ -452,6 +453,8 @@ void CServerInstance::OnEvent()
+ 
+ void CServerInstance::OnPackets(IExtendedSocket* s, CReceivePacket* msg)
+ {
++	try
++	{
+ 	switch (msg->GetID())
+ 	{
+ 	case PacketId::Version:
+@@ -559,6 +562,16 @@ void CServerInstance::OnPackets(IExtendedSocket* s, CReceivePacket* msg)
+ 		break;
+ 	}
+ 
++		}
++	catch (const std::exception& e)
++	{
++		Logger().Error("Exception while handling packet %d: %s\n", msg->GetID(), e.what());
++	}
++	catch (...)
++	{
++		Logger().Error("Unknown exception while handling packet %d\n", msg->GetID());
++	}
++
+ 	delete msg;
+ }
+ 

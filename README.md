@@ -27,6 +27,7 @@ compila y el servidor arranca con **build 2784**.
 | `build-egg.ps1` | Regenera `install.sh` y `egg-csnz-server.json`. |
 | `patches/csnz-linux.patch` | Parche unificado de portabilidad Linux (lo usa la CI). |
 | `patches/apply.sh` | Aplica el parche a mano sobre una copia del upstream (referencia). |
+| `patches/hardening.patch` | Endurecimiento: límites en `CReceivePacket` y try/catch del dispatch de paquetes. |
 | `data/eos-06.11.26.tar.gz` | Pack de datos del release EoS (metadatos, item/map/shop) que el instalador aplica. |
 | `AUDIT.md` | Auditoría técnica del servidor upstream (severidad, evidencia, issues propuestos). |
 | `.github/workflows/build-linux.yml` | CI: compila, prueba el arranque y publica releases. |
@@ -246,6 +247,7 @@ Notas:
 | `INSTALL_MODE` | `auto` | `auto` (release y si falla compila), `prebuilt` (solo release), `source` (solo compilar). |
 | `PREBUILT_URL` | release del repo | URL del `.tar.gz` con `bin/` precompilado. Vacío desactiva la descarga. |
 | `EOS_DATA_URL` | pack del repo | `.tar.gz` con `bin/Data` y tablas del release EoS. Se aplica al instalar. Vacío desactiva el pack. |
+| `HARDENING_URL` | parche del repo | Endurecimiento del parser/dispatch. Se aplica al instalar. Vacío lo desactiva. |
 
 > `SERVER_IP` y `SERVER_PORT` son reservadas por el panel; por eso la IP de relay es `CSNZ_IP`.
 > El puerto sale de la allocation y se escribe en la config al arrancar.

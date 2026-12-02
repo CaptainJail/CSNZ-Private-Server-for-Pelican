@@ -13,6 +13,7 @@ JOBS="${BUILD_JOBS:-2}"
 INSTALL_MODE="${INSTALL_MODE:-auto}"
 PREBUILT_URL="${PREBUILT_URL:-https://github.com/CaptainJail/CSNZ-Private-Server-for-Pelican/releases/latest/download/csnz-server-linux.tar.gz}"
 EOS_DATA_URL="${EOS_DATA_URL:-https://raw.githubusercontent.com/CaptainJail/CSNZ-Private-Server-for-Pelican/main/data/eos-06.11.26.tar.gz}"
+HARDENING_URL="${HARDENING_URL:-https://raw.githubusercontent.com/CaptainJail/CSNZ-Private-Server-for-Pelican/main/patches/hardening.patch}"
 
 JQ_VERSION="jq-1.7.1"
 
@@ -269,6 +270,19 @@ typedef struct pollfd WSAPOLLFD;
 #endif
 COMPAT_EOF
 
+# Endurecimiento (limites del parser y try/catch del dispatch): parche aparte.
+if [ -n "${HARDENING_URL}" ]; then
+    echo ">> Aplicando parche de hardening ..."
+    if curl -fsSL --retry 2 --connect-timeout 20 -o "${BUILD_ROOT}/hardening.patch" "${HARDENING_URL}"; then
+        if git apply --whitespace=nowarn "${BUILD_ROOT}/hardening.patch"; then
+            echo ">> Hardening aplicado."
+        else
+            echo ">> AVISO: no se pudo aplicar el hardening; se continua sin el."
+        fi
+    else
+        echo ">> AVISO: no se pudo descargar el hardening."
+    fi
+fi
 echo ">> Configurando CMake ..."
 cmake -S src -B build \
     -DCMAKE_BUILD_TYPE="${BUILD_TYPE}" \

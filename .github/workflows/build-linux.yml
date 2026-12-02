@@ -50,6 +50,10 @@ jobs:
         run: |
           cd upstream
           git apply --whitespace=nowarn "$GITHUB_WORKSPACE/patches/csnz-linux.patch"
+      - name: Aplicar hardening (bounds + try/catch)
+        run: |
+          cd upstream
+          git apply --whitespace=nowarn "$GITHUB_WORKSPACE/patches/hardening.patch"
 
       - name: Degradar -Werror en submodulos
         run: |
