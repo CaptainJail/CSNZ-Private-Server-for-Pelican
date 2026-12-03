@@ -11,7 +11,7 @@ index 959d7ff..9e6b9eb 100644
  #define REGISTER_DB_ERROR 0 
  #define REGISTER_OK 1
 diff --git a/src/main.cpp b/src/main.cpp
-index bb53760..1266065 100644
+index bb53760..ba69bce 100644
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -7,12 +7,22 @@
@@ -49,7 +49,7 @@ index bb53760..1266065 100644
  #ifdef USE_GUI
  	CThread qtThread(GUIThread);
  	qtThread.Start();
-@@ -114,7 +129,7 @@ int main(int argc, char* argv[])
+@@ -114,13 +129,16 @@ int main(int argc, char* argv[])
  	readConsoleThread.Start();
  	eventThread.Start();
  
@@ -58,6 +58,15 @@ index bb53760..1266065 100644
  	{
  		g_Events.AddEventFunction(std::bind(&CServerInstance::OnSecondTick, g_pServerInstance));
  
+ 		SleepMS(1000);
+ 	}
+ 
++	// wake up the event thread and let it finish before joining it
++	g_pServerInstance->SetServerActive(false);
++
+ #ifdef USE_GUI
+ 	GUI()->Exit();
+ 	qtThread.Join();
 diff --git a/src/manager/channelmanager.cpp b/src/manager/channelmanager.cpp
 index 76dc53a..e4d014a 100644
 --- a/src/manager/channelmanager.cpp
