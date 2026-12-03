@@ -85,17 +85,19 @@ convertir en un *issue* o *PR* contra el repo original sin cambiar el protocolo.
   proceso.
 - **Recomendación:** `try/catch` por paquete, log del ID y cierre limpio de la conexión.
 
-### P1.6 Cierre ordenado
+### P1.6 Cierre ordenado ✅
 - **Dónde:** `main.cpp`.
 - **Problema:** `shutdown` por consola existe, pero un SIGTERM directo (timeout del panel) no guarda
   estado ni cierra la BD con calma.
-- **Recomendación:** manejador de SIGTERM que haga el mismo camino que `shutdown`.
+- **Solución:** `SIGTERM`/`SIGINT` ponen un flag `sig_atomic_t`; el bucle principal sale y sigue el
+  mismo camino de cierre (join de hilos, `delete CServerInstance`, cierre de BD/sockets).
 
-### P1.7 SQLite y concurrencia
+### P1.7 SQLite y concurrencia ✅ (parcial)
 - **Dónde:** `userdatabase_sqlite.cpp`.
 - **Problema:** `PRAGMA synchronous=OFF` acelera pero arriesga la BD; no está claro si la conexión
   se usa desde varios hilos.
-- **Recomendación:** `synchronous=NORMAL`, serializar acceso o pool, y backups con `.backup`.
+- **Solución:** `journal_mode=WAL`, `synchronous=NORMAL` y `busy_timeout=5000`; los backups usan la
+  API de SQLite (incluyen WAL). Queda pendiente serializar el acceso si se añaden más hilos de BD.
 
 ### P1.8 Enums sin tipo subyacente ✅
 - **Dónde:** `definitions.h`, `interface/iroom.h`, `interface/iuser.h`.
@@ -162,8 +164,8 @@ flags por target en vez de `CMAKE_CXX_FLAGS` global.
 | 7 | Incluir `receivepacket.h` donde se hace `delete` | P1 (✅ parche) |
 | 8 | Destructores virtuales en clases polimórficas | P1 (✅ parche) |
 | 9 | `try/catch` por paquete en el dispatch | P1 |
-| 10 | Manejo de SIGTERM con cierre limpio | P1 |
-| 11 | `synchronous=NORMAL` y backups verificados | P1 |
+| 10 | Manejo de SIGTERM con cierre limpio | P1 (✅ parche) |
+| 11 | `synchronous=NORMAL` y backups verificados | P1 (✅ WAL/NORMAL) |
 | 12 | Soporte Linux upstream (includes POSIX) | P2 (✅ parche) |
 | 13 | `-Wno-error` solo para terceros | P2 (✅ parche) |
 | 14 | Opción `CSNZ_BUILD_TESTS` + CI | P2 |

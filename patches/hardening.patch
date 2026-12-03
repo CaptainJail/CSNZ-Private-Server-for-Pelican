@@ -1,5 +1,5 @@
 diff --git a/src/definitions.h b/src/definitions.h
-index 6796f28..ecc2497 100644
+index 959d7ff..9e6b9eb 100644
 --- a/src/definitions.h
 +++ b/src/definitions.h
 @@ -1680,6 +1680,7 @@ enum ItemBoxGrades
@@ -10,8 +10,56 @@ index 6796f28..ecc2497 100644
  
  #define REGISTER_DB_ERROR 0 
  #define REGISTER_OK 1
+diff --git a/src/main.cpp b/src/main.cpp
+index bb53760..1266065 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -7,12 +7,22 @@
+ #endif
+ #include "manager/manager.h"
+ #include "common/utils.h"
++#include <csignal>
+ 
+ CServerInstance* g_pServerInstance;
+ 
+ CEvents g_Events;
+ CCriticalSection g_ServerCriticalSection;
+ 
++static volatile sig_atomic_t g_bStopRequested = 0;
++
++#ifndef WIN32
++static void HandleTerminationSignal(int)
++{
++	g_bStopRequested = 1;
++}
++#endif
++
+ #ifdef WIN32
+ void invalid_parameter_function(const wchar_t* expression, const wchar_t* function, const wchar_t* file, unsigned int line, uintptr_t pReserved)
+ {
+@@ -77,6 +87,11 @@ int main(int argc, char* argv[])
+ #endif
+ #endif
+ 
++#ifndef WIN32
++	signal(SIGTERM, HandleTerminationSignal);
++	signal(SIGINT, HandleTerminationSignal);
++#endif
++
+ #ifdef USE_GUI
+ 	CThread qtThread(GUIThread);
+ 	qtThread.Start();
+@@ -114,7 +129,7 @@ int main(int argc, char* argv[])
+ 	readConsoleThread.Start();
+ 	eventThread.Start();
+ 
+-	while (g_pServerInstance->IsServerActive())
++	while (!g_bStopRequested && g_pServerInstance->IsServerActive())
+ 	{
+ 		g_Events.AddEventFunction(std::bind(&CServerInstance::OnSecondTick, g_pServerInstance));
+ 
 diff --git a/src/manager/channelmanager.cpp b/src/manager/channelmanager.cpp
-index 44332a4..4701884 100644
+index 76dc53a..e4d014a 100644
 --- a/src/manager/channelmanager.cpp
 +++ b/src/manager/channelmanager.cpp
 @@ -397,6 +397,8 @@ bool CChannelManager::OnCommandHandler(IExtendedSocket* socket, IUser* user, con
@@ -24,33 +72,31 @@ index 44332a4..4701884 100644
  				}
  			}
 diff --git a/src/manager/hostmanager.cpp b/src/manager/hostmanager.cpp
-index 24d1ccc..219bea0 100644
+index 24d1ccc..69029f2 100644
 --- a/src/manager/hostmanager.cpp
 +++ b/src/manager/hostmanager.cpp
-@@ -562,6 +562,8 @@ bool CHostManager::OnUserWeapon(CReceivePacket* msg, IExtendedSocket* socket)
+@@ -562,6 +562,7 @@ bool CHostManager::OnUserWeapon(CReceivePacket* msg, IExtendedSocket* socket)
  	int kni = msg->ReadUInt16();
  	int gre = msg->ReadUInt16();
  
-+	Logger().Info("[WEAPONDEBUG] OnUserWeapon userID=%d pri=%d sec=%d kni=%d gre=%d\n", id, pri, sec, kni, gre);
 +
  	return true;
  }
  
 diff --git a/src/manager/itemmanager.cpp b/src/manager/itemmanager.cpp
-index 702c67f..2e82cb6 100644
+index 702c67f..ea30a3e 100644
 --- a/src/manager/itemmanager.cpp
 +++ b/src/manager/itemmanager.cpp
-@@ -2794,6 +2794,8 @@ bool CItemManager::OnSwitchInUseRequest(IUser* user, CReceivePacket* msg)
+@@ -2794,6 +2794,7 @@ bool CItemManager::OnSwitchInUseRequest(IUser* user, CReceivePacket* msg)
  	CUserInventoryItem item;
  	g_UserDatabase.GetInventoryItemBySlot(user->GetID(), item.GameSlotToSlot(slot), item);
  
-+	Logger().Info("[WEAPONDEBUG] OnSwitchInUse userID=%d gameSlot=%d newInUse=%d dbSlot=%d itemID=%d\n", user->GetID(), slot, newInUse, item.GameSlotToSlot(slot), item.m_nItemID);
 +
  	if (!item.m_nItemID)
  		return false;
  
 diff --git a/src/manager/userdatabase_sqlite.cpp b/src/manager/userdatabase_sqlite.cpp
-index ed5fefb..6f1e7f2 100644
+index 0573bf8..ce14cdf 100644
 --- a/src/manager/userdatabase_sqlite.cpp
 +++ b/src/manager/userdatabase_sqlite.cpp
 @@ -8,6 +8,11 @@
@@ -172,7 +218,20 @@ index ed5fefb..6f1e7f2 100644
  
  CUserDatabaseSQLite g_UserDatabase;
  
-@@ -267,9 +372,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -45,8 +150,10 @@ bool CUserDatabaseSQLite::Init()
+ {
+ 	if (!m_bInited)
+ 	{
+-		// set synchronous to OFF to speed up db execution
+-		m_Database.exec(OBFUSCATE("PRAGMA synchronous=OFF"));
++		// WAL keeps reads from blocking writes; NORMAL avoids an fsync per commit
++		m_Database.exec(OBFUSCATE("PRAGMA journal_mode=WAL"));
++		m_Database.exec(OBFUSCATE("PRAGMA synchronous=NORMAL"));
++		m_Database.exec(OBFUSCATE("PRAGMA busy_timeout=5000"));
+ 		m_Database.exec(OBFUSCATE("PRAGMA foreign_keys=ON"));
+ 
+ 		if (!CheckForTables())
+@@ -267,9 +374,8 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  		}
  		else
  		{
@@ -183,7 +242,7 @@ index ed5fefb..6f1e7f2 100644
  
  			if (!queryGetUser.executeStep())
  			{
-@@ -277,6 +381,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
+@@ -277,6 +383,23 @@ int CUserDatabaseSQLite::Login(const string& userName, const string& password, I
  			}
  
  			userID = queryGetUser.getColumn(0);
@@ -207,7 +266,7 @@ index ed5fefb..6f1e7f2 100644
  		}
  
  		GetUserBan(userID, ban);
-@@ -395,7 +516,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
+@@ -395,7 +518,7 @@ int CUserDatabaseSQLite::Register(const string& userName, const string& password
  
  		SQLite::Statement query(m_Database, OBFUSCATE("INSERT INTO User VALUES ((SELECT userIDNext FROM UserDist), ?, ?, ?, ?, 0, 0, 0, 0)"));
  		query.bind(1, userName);
@@ -216,7 +275,7 @@ index ed5fefb..6f1e7f2 100644
  		query.bind(3, g_pServerInstance->GetCurrentTime());
  		query.bind(4, ip);
  		query.exec();
-@@ -709,6 +830,25 @@ int CUserDatabaseSQLite::AddInventoryItems(int userID, std::vector<CUserInventor
+@@ -709,6 +832,25 @@ int CUserDatabaseSQLite::AddInventoryItems(int userID, std::vector<CUserInventor
  {
  	try
  	{
@@ -242,7 +301,7 @@ index ed5fefb..6f1e7f2 100644
  		std::vector<std::vector<CUserInventoryItem>> itemsInsert;
  		itemsInsert.resize(ceil((double)items.size() / 1927));
  
-@@ -1126,6 +1266,25 @@ int CUserDatabaseSQLite::UpdateInventoryItems(int userID, std::vector<CUserInven
+@@ -1126,6 +1268,25 @@ int CUserDatabaseSQLite::UpdateInventoryItems(int userID, std::vector<CUserInven
  {
  	try
  	{
@@ -269,7 +328,7 @@ index ed5fefb..6f1e7f2 100644
  		for (int i = 0; i < 15; i++)
  		{
 diff --git a/src/manager/usermanager.cpp b/src/manager/usermanager.cpp
-index 3a8a9f7..a369e1c 100644
+index 0dcc103..00cc4f2 100644
 --- a/src/manager/usermanager.cpp
 +++ b/src/manager/usermanager.cpp
 @@ -1,4 +1,8 @@

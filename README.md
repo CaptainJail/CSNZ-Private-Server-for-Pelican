@@ -213,12 +213,19 @@ Notas:
 - **Backups automáticos:** cada `DB_BACKUP_MINUTES` (60 por defecto) se usa la API de backup de
   SQLite (`sqlite3 .backup`) y se escribe `backups/db/UserDatabase_<fecha>.db3`, conservando las
   últimas `DB_BACKUP_KEEP` (7 por defecto). Se hace uno al arrancar.
+- **WAL + `synchronous=NORMAL`:** desde el parche de estabilidad la BD usa `journal_mode=WAL` y
+  `synchronous=NORMAL`; las lecturas no bloquean escrituras y no se hace un fsync por cada
+  transacción. La API de backup de SQLite incluye el contenido del WAL, así que las copias son
+  consistentes.
 - **Persistencia al reinstalar:** antes de regenerar `bin/` se copia la BD y `Data/Certs` a
   `backups/preinstall/`; al terminar se restauran en su sitio.
 - **Restaurar una copia:** detén el servidor, sustituye `bin/UserDatabase.db3` por la copia y
   arranca.
-- Las contraseñas se guardan **sin hash** en esa BD: protege el fichero, los backups y el acceso
-  al panel; si tu cliente lo soporta, activa `CHECK_CLIENT_BUILD`/SSL según corresponda.
+- Las contraseñas se guardan como `sha256$<salt>$<hash>` (migración automática en el primer login
+  con contraseña antigua): protege el fichero, los backups y el acceso al panel; si tu cliente lo
+  soporta, activa `CHECK_CLIENT_BUILD`/SSL según corresponda.
+- **Apagado ordenado:** `SIGTERM`/`SIGINT` (parar o reiniciar desde el panel) salen del bucle
+  principal y cierran la BD y los sockets, en lugar de matar el proceso a la fuerza.
 
 ## Variables del egg
 
@@ -352,6 +359,12 @@ preservan y restauran.
   petar `vprintf` con SIGSEGV durante el arranque.
 - MySQL/PostgreSQL real requeriría modificar el proyecto (backend `IUserDatabase`); no es
   configuración del egg.
+- **Armas nuevas (Murasame, etc.) = pendiente en el cliente.** Se pueden dar y equipar (p. ej.
+  poniendo el ítem en el slot 2 del loadout), pero **no hacen daño**: el cálculo y la lógica del
+  arma están en el cliente (`client.dll`/`mp.dll`), no en el servidor. El `WeaponProp.json` del
+  release original está vacío y enviar props, `SkinWeapon`, `knifeType` o cambiar el loadout no
+  basta. Restaurar su funcionalidad exacta requiere un parche de cliente (en investigación); no es
+  algo que se arregle con configuración del egg.
 - No uses el servidor con fines comerciales (condición del proyecto original).
 
 ## Licencia
