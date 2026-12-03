@@ -32,8 +32,18 @@ mkdir -p /mnt/server/bin /mnt/server/config /mnt/server/backups/db /mnt/server/t
 PRESERVE_DIR="/mnt/server/backups/preinstall"
 mkdir -p "${PRESERVE_DIR}"
 if [ -f /mnt/server/bin/UserDatabase.db3 ]; then
-    cp -a /mnt/server/bin/UserDatabase.db3 "${PRESERVE_DIR}/UserDatabase.db3"
-    echo ">> BD SQLite existente preservada"
+    # .backup incluye el contenido del WAL; si no hay sqlite3, copia tambien -wal/-shm
+    if command -v sqlite3 >/dev/null 2>&1 && \
+       sqlite3 /mnt/server/bin/UserDatabase.db3 ".backup '${PRESERVE_DIR}/UserDatabase.db3'" >/dev/null 2>&1; then
+        echo ">> BD SQLite existente preservada (backup consistente)"
+    else
+        cp -a /mnt/server/bin/UserDatabase.db3 "${PRESERVE_DIR}/UserDatabase.db3"
+        for suffix in -wal -shm; do
+            [ -f "/mnt/server/bin/UserDatabase.db3${suffix}" ] && \
+                cp -a "/mnt/server/bin/UserDatabase.db3${suffix}" "${PRESERVE_DIR}/UserDatabase.db3${suffix}"
+        done
+        echo ">> BD SQLite existente preservada"
+    fi
 fi
 if [ -d /mnt/server/bin/Data/Certs ]; then
     cp -a /mnt/server/bin/Data/Certs "${PRESERVE_DIR}/Certs"
@@ -318,6 +328,13 @@ fi # fin de la rama de compilacion
 # Restaura lo preservado
 if [ -f "${PRESERVE_DIR}/UserDatabase.db3" ]; then
     cp -a "${PRESERVE_DIR}/UserDatabase.db3" /mnt/server/bin/UserDatabase.db3
+    # quita WAL/SHM viejos y restaura los preservados si el backup fue por copia
+    rm -f /mnt/server/bin/UserDatabase.db3-wal /mnt/server/bin/UserDatabase.db3-shm
+    for suffix in -wal -shm; do
+        if [ -f "${PRESERVE_DIR}/UserDatabase.db3${suffix}" ]; then
+            cp -a "${PRESERVE_DIR}/UserDatabase.db3${suffix}" "/mnt/server/bin/UserDatabase.db3${suffix}"
+        fi
+    done
     echo ">> BD SQLite restaurada"
 fi
 if [ -d "${PRESERVE_DIR}/Certs" ]; then

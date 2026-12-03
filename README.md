@@ -219,8 +219,9 @@ Notas:
   consistentes.
 - **Persistencia al reinstalar:** antes de regenerar `bin/` se copia la BD y `Data/Certs` a
   `backups/preinstall/`; al terminar se restauran en su sitio.
-- **Restaurar una copia:** detén el servidor, sustituye `bin/UserDatabase.db3` por la copia y
-  arranca.
+- **Restaurar una copia:** detén el servidor, sustituye `bin/UserDatabase.db3` por la copia, borra
+  `bin/UserDatabase.db3-wal` y `bin/UserDatabase.db3-shm` si existen y arranca. El instalador ya
+  hace el backup con la API de SQLite y limpia esos ficheros al restaurar.
 - Las contraseñas se guardan como `sha256$<salt>$<hash>` (migración automática en el primer login
   con contraseña antigua): protege el fichero, los backups y el acceso al panel; si tu cliente lo
   soporta, activa `CHECK_CLIENT_BUILD`/SSL según corresponda.
